@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>血压记录</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #f5f6fa; }
+  h1 { font-size: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  input, button { font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
+  input { width: 100%; margin: 6px 0; }
+  button { width: 100%; background: #2f6fed; color: #fff; border: none; cursor: pointer; }
+  .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+  .del { color: #e74c3c; background: none; border: none; width: auto; font-size: 14px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+  .ok { background: #e8f7ee; color: #1e9e5a; }
+  .hi { background: #fdecea; color: #d64545; }
+</style>
+</head>
+<body>
+<h1>📋 血压记录</h1>
+<div class="card">
+  <input id="date" type="date">
+  <input id="sys" type="number" inputmode="numeric" placeholder="收缩压（高压）">
+  <input id="dia" type="number" inputmode="numeric" placeholder="舒张压（低压）">
+  <input id="pul" type="number" inputmode="numeric" placeholder="心率">
+  <button onclick="addRecord()">保存记录</button>
+</div>
+<div class="card" id="list"></div>
+<script>
+function load() { try { return JSON.parse(localStorage.getItem('bp') || '[]'); } catch(e) { return []; } }
+function save(r) { localStorage.setItem('bp', JSON.stringify(r)); }
+function classify(s, d) {
+  if (s >= 140 || d >= 90) return ['偏高', 'hi'];
+  if (s >= 120) return ['正常偏高', 'hi'];
+  return ['正常', 'ok'];
+}
+function addRecord() {
+  var s = +document.getElementById('sys').value;
+  var d = +document.getElementById('dia').value;
+  if (!s || !d) { alert('请填写高压和低压'); return; }
+  var r = load();
+  r.unshift({
+    date: document.getElementById('date').value || new Date().toISOString().slice(0,10),
+    sys: s, dia: d, pul: +document.getElementById('pul').value || 0
+  });
+  save(r); render();
+}
+function delRecord(i) { var r = load(); r.splice(i, 1); save(r); render(); }
+function render() {
+  var r = load(), html = '<b>历史记录（' + r.length + ' 条）</b>';
+  r.forEach(function(x, i) {
+    var c = classify(x.sys, x.dia);
+    html += '<div class="item"><div>' + x.date + '<br><b>' + x.sys + '/' + x.dia + '</b> mmHg'
+         + (x.pul ? ' · 心率 ' + x.pul : '')
+         + ' <span class="tag ' + c[1] + '">' + c[0] + '</span></div>'
+         + '<button class="del" onclick="delRecord(' + i + ')">删除</button></div>';
+  });
+  document.getElementById('list').innerHTML = html;
+}
+document.getElementById('date').value = new Date().toISOString().slice(0,10);
+render();
+</script>
+</body>
+</html>
