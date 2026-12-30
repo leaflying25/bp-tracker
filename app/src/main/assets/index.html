@@ -1,319 +1,1494 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f6fed">
 <title>血压记录</title>
 <style>
-  * { box-sizing: border-box; }
-  body { font-family: sans-serif; margin: 0; padding: 14px; padding-bottom: 76px; background: #f5f6fa; }
-  h1 { font-size: 20px; }
-  .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-  input, select, button { font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
-  input { width: 100%; margin: 5px 0; }
-  button { background: #2f6fed; color: #fff; border: none; cursor: pointer; }
-  button.ghost { background: #eef2ff; color: #2f6fed; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
-  .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
-  .del { color: #e74c3c; background: none; border: none; width: auto; font-size: 14px; padding: 4px 8px; }
-  .tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; margin-left: 6px; }
-  .ok { background: #e8f7ee; color: #1e9e5a; }
-  .hi { background: #fdecea; color: #d64545; }
-  .mid { background: #fff7e6; color: #d98a00; }
-  .tabs { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; display: flex; box-shadow: 0 -2px 8px rgba(0,0,0,.08); }
-  .tabs button { flex: 1; background: none; color: #666; border: none; padding: 12px 0; font-size: 14px; }
-  .tabs button.active { color: #2f6fed; font-weight: bold; }
-  .view { display: none; } .view.active { display: block; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
-  .row button { flex: 1; min-width: 100px; }
-  .small { font-size: 13px; color: #888; }
-  .chartbox { width: 100%; overflow-x: auto; }
-  canvas { width: 100%; }
-  .warn { background: #fff7e6; color: #a06b00; padding: 10px; border-radius: 8px; margin-bottom: 10px; font-size: 14px; }
-  .warn button { width: auto; padding: 6px 12px; margin-top: 6px; }
-  .remind { border-bottom: 1px solid #eee; padding: 10px 0; }
-  .switch { width: auto; }
-  @media (max-width:345px){ .grid2 { grid-template-columns: 1fr; } }
+:root{
+  --bg:#f2f4f8;--card:#ffffff;--text:#1b2130;--muted:#7b8494;--line:#e8ebf1;
+  --primary:#2f6fed;--ok:#1e9e5a;--ok-bg:#e7f8ee;--warn:#b7791f;--warn-bg:#fdf4e3;
+  --hi:#d64545;--hi-bg:#fdeceb;--low:#3b7dd8;--low-bg:#e8f1fd;
+  --chart-sys:#e5484d;--chart-dia:#3b82f6;
+  --shadow:0 2px 10px rgba(24,38,68,.06);--radius:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#11141b;--card:#1b2029;--text:#e8ecf4;--muted:#96a0b2;--line:#2a3140;
+    --primary:#4a86ff;--ok:#4ecb8b;--ok-bg:#12301f;--warn:#e3b341;--warn-bg:#33290f;
+    --hi:#ff7a6e;--hi-bg:#3a1a17;--low:#6aa9ff;--low-bg:#14263f;
+    --chart-sys:#ff7b72;--chart-dia:#79b8ff;
+    --shadow:0 2px 10px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);color:var(--text);overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;
+  font-size:15px;line-height:1.45;display:flex;flex-direction:column;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;border:none;background:none;padding:0;cursor:pointer}
+h1{font-size:17px;margin:0;font-weight:600}
+.hidden{display:none !important}
+
+/* ---------- 顶部 ---------- */
+.app-header{
+  flex:none;background:var(--card);border-bottom:1px solid var(--line);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 8px;
+}
+.title-row{display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:7px}
+.brand i{
+  width:26px;height:26px;border-radius:8px;background:var(--primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px
+}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:9px 0 1px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;padding:6px 14px;border-radius:999px;background:var(--bg);color:var(--muted);
+  border:1px solid var(--line);font-size:14px;white-space:nowrap
+}
+.chip.active{background:var(--primary);color:#fff;border-color:transparent}
+.banner{margin-top:8px;background:var(--hi-bg);color:var(--hi);font-size:12px;padding:8px 10px;border-radius:10px}
+
+/* ---------- 主体 ---------- */
+#main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 14px 20px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-top:12px}
+.card-title{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:10px}
+.link{font-size:13px;color:var(--primary)}
+
+/* 概览 */
+.hero-top{display:flex;align-items:center;justify-content:space-between}
+.hero-label{font-size:13px;color:var(--muted)}
+.hero-val{display:flex;align-items:baseline;gap:4px;margin:5px 0 2px}
+.hero-val b{font-size:36px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.hero-val i{font-size:22px;font-style:normal;color:var(--muted)}
+.hero-val em{font-size:12px;font-style:normal;color:var(--muted);margin-left:4px}
+.hero-sub{font-size:12.5px;color:var(--muted);min-height:18px}
+.stat-row{display:flex;gap:8px;margin-top:13px;border-top:1px solid var(--line);padding-top:11px}
+.stat{flex:1;text-align:center;min-width:0}
+.stat b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+
+/* 表单 */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.span2{grid-column:1 / -1}
+.field{display:block;min-width:0}
+.field>span{display:block;font-size:12px;color:var(--muted);margin:0 0 5px 3px}
+input[type=date],input[type=time],input[type=number],input[type=text]{
+  width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;
+  background:var(--bg);color:var(--text);font-size:16px;font-family:inherit;outline:none;
+  -webkit-appearance:none;appearance:none;min-height:46px
+}
+input:focus{border-color:var(--primary);background:var(--card)}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input::placeholder{color:var(--muted);opacity:.75}
+.period-row{display:flex;gap:5px;overflow-x:auto;margin-top:11px;padding-bottom:2px;scrollbar-width:none}
+.period-row::-webkit-scrollbar{display:none}
+.pchip{
+  flex:none;padding:6px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);
+  color:var(--muted);font-size:12px
+}
+.pchip.active{background:var(--primary);color:#fff;border-color:transparent}
+.btn-primary{
+  width:100%;margin-top:14px;padding:14px;border-radius:14px;background:var(--primary);
+  color:#fff;font-size:16px;font-weight:600
+}
+.btn-primary:active{filter:brightness(.92)}
+.btn-ghost{
+  display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;background:var(--bg);
+  border:1px solid var(--line);font-size:14px;text-align:center
+}
+.btn-ghost.danger{color:var(--hi)}
+.hint{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.6}
+
+/* 记录列表 */
+.day{margin-top:14px}
+.day:first-child{margin-top:0}
+.day-hd{display:flex;align-items:baseline;gap:8px;padding-bottom:5px}
+.day-hd b{font-size:14px}
+.day-hd span{font-size:12px;color:var(--muted)}
+.rec{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.rec-time{width:48px;flex:none}
+.rec-time b{display:block;font-size:14px;font-variant-numeric:tabular-nums;color:var(--text)}
+.period{display:inline-block;font-size:10.5px;color:var(--muted);background:var(--bg);border-radius:6px;padding:1px 5px;margin-top:3px}
+.rec-main{flex:1;min-width:0}
+.rec-val{display:flex;align-items:baseline;gap:3px;flex-wrap:wrap}
+.rec-val b{font-size:19px;font-variant-numeric:tabular-nums}
+.rec-val i{font-style:normal;color:var(--muted)}
+.rec-val em{font-style:normal;font-size:11px;color:var(--muted);margin-left:1px}
+.rec-val .tag{margin-left:5px}
+.rec-sub{font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.rec-act{display:flex;flex-direction:column;gap:5px;flex:none}
+.rec-act button{font-size:11.5px;color:var(--muted);padding:4px 8px;border-radius:8px;background:var(--bg);white-space:nowrap}
+.rec-act button[data-act=del]{color:var(--hi)}
+.empty{text-align:center;padding:26px 0;color:var(--muted);font-size:14px}
+.empty span{display:block;font-size:12px;margin-top:4px}
+
+.tag{font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}
+.tag.lvl1,.tag.lvl2,.tag.lvl3{background:var(--hi-bg);color:var(--hi)}
+.tag.low{background:var(--low-bg);color:var(--low)}
+.tag.none{background:var(--bg);color:var(--muted)}
+
+/* 趋势 */
+.chart-box{width:100%;min-height:230px}
+.chart-box canvas{display:block}
+.legend{display:flex;gap:16px;justify-content:center;margin-top:6px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.lg-sys{background:var(--chart-sys)}
+.lg-dia{background:var(--chart-dia)}
+.grid-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gs{background:var(--bg);border-radius:12px;padding:9px 12px}
+.gs span{display:block;font-size:11px;color:var(--muted)}
+.gs b{font-size:16.5px;font-variant-numeric:tabular-nums}
+
+/* 成员行 / 提醒行 */
+.urow{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.urow:first-child{border-top:none;padding-top:0}
+.uinfo{flex:1;min-width:0}
+.uinfo b{font-size:15px}
+.uact{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.uact button{font-size:12px;color:var(--muted);padding:5px 9px;border-radius:8px;background:var(--bg);white-space:nowrap}
+.uact button[data-uact=remove]{color:var(--hi)}
+
+/* 提醒 */
+.switch{position:relative;width:44px;height:26px;border-radius:999px;background:var(--line);flex:none;transition:background .15s}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.switch.on{background:var(--ok)}
+.switch.on::after{transform:translateX(18px)}
+.rem-time{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.rem-next{font-size:12px;color:var(--muted);margin-top:2px}
+.rem-badge{display:inline-block;font-size:10.5px;color:var(--muted);background:var(--bg);border-radius:6px;padding:1px 5px;margin-left:5px}
+.permission-tip{background:var(--warn-bg);color:var(--warn);font-size:12.5px;padding:9px 11px;border-radius:10px;line-height:1.5}
+.permission-tip b{font-weight:600}
+
+/* 底部导航 */
+.tabbar{flex:none;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;padding:8px 0 9px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:11px}
+.tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.active{color:var(--primary)}
+.tab .dot{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--hi);margin-left:22px;margin-top:-2px}
+.tab{position:relative}
+
+/* 弹窗 / toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:22px;z-index:100}
+.modal-card{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:420px;max-height:82vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.modal-card h3{margin:0 0 10px;font-size:16px}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions button{flex:1;margin-top:0}
+.modal-input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:16px;font-family:inherit;outline:none}
+.modal-textarea{width:100%;height:150px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:none;outline:none}
+#toast{
+  position:fixed;left:50%;bottom:84px;transform:translate(-50%,10px);z-index:200;
+  background:rgba(28,33,43,.93);color:#fff;padding:9px 18px;border-radius:999px;font-size:13px;
+  opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:82%;text-align:center
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
-<h1>📋 血压记录 <span class="small" id="whoami"></span></h1>
 
-<!-- ============ 记录页 ============ -->
-<div class="view active" id="view-record">
-  <div class="card">
-    <div class="row">
-      <select id="user" onchange="switchUser()" style="flex:1"></select>
-      <button class="ghost" style="flex:0" onclick="addUser()">＋用户</button>
-      <button class="ghost" style="flex:0" onclick="delUser()">🗑</button>
-    </div>
-    <input id="date" type="date">
-    <input id="time" type="time">
-    <div class="grid2">
-      <input id="sys" type="number" inputmode="numeric" placeholder="收缩压（高压）">
-      <input id="dia" type="number" inputmode="numeric" placeholder="舒张压（低压）">
-    </div>
-    <input id="pul" type="number" inputmode="numeric" placeholder="心率（可选）">
-    <button style="width:100%" onclick="addRecord()">保存记录</button>
+<div class="app-header">
+  <div class="title-row">
+    <div class="brand"><i>＋</i><h1>血压记录</h1></div>
+    <button class="link" id="btnAddUser">＋ 成员</button>
   </div>
-  <div class="card" id="list"></div>
+  <div class="chips" id="userChips"></div>
+  <div class="banner hidden" id="banner"></div>
 </div>
 
-<!-- ============ 趋势页 ============ -->
-<div class="view" id="view-trend">
-  <div class="card">
-    <div class="row">
-      <button class="ghost" onclick="drawChart(7)">近7天</button>
-      <button class="ghost" onclick="drawChart(30)">近30天</button>
-      <button class="ghost" onclick="drawChart(90)">近90天</button>
+<div id="main">
+
+  <!-- ============ 记录 ============ -->
+  <section class="view" id="view-record">
+
+    <div class="card hero">
+      <div class="hero-top">
+        <span class="hero-label">最近一次</span>
+        <span class="tag none" id="heroTag">无数据</span>
+      </div>
+      <div class="hero-val">
+        <b id="heroSys">--</b><i>/</i><b id="heroDia">--</b><em>mmHg</em>
+      </div>
+      <div class="hero-sub" id="heroSub">还没有记录，填下第一条吧</div>
+      <div class="stat-row">
+        <div class="stat"><b id="statToday">0</b><span>今日次数</span></div>
+        <div class="stat"><b id="statAvg">--</b><span>近7天平均</span></div>
+        <div class="stat"><b id="statCount">0</b><span>累计记录</span></div>
+      </div>
     </div>
-    <div class="chartbox"><canvas id="chart" width="720" height="360"></canvas></div>
-    <p class="small" id="stat"></p>
+
+    <div class="card">
+      <div class="card-title">
+        <span id="formTitle">添加记录</span>
+        <button class="link hidden" id="btnCancel">取消编辑</button>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>日期</span><input id="fDate" type="date"></label>
+        <label class="field"><span>时间</span><input id="fTime" type="time"></label>
+        <label class="field"><span>收缩压（高压）</span><input id="fSys" type="number" inputmode="numeric" placeholder="120"></label>
+        <label class="field"><span>舒张压（低压）</span><input id="fDia" type="number" inputmode="numeric" placeholder="80"></label>
+        <label class="field span2"><span>心率（选填）</span><input id="fPul" type="number" inputmode="numeric" placeholder="75"></label>
+        <label class="field span2"><span>备注（选填）</span><input id="fNote" type="text" maxlength="60" placeholder="如：服药后 / 运动结束"></label>
+      </div>
+      <div class="period-row" id="periodRow"></div>
+      <button class="btn-primary" id="btnSave">保存记录</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>历史记录</span><span id="listCount"></span></div>
+      <div id="list"></div>
+    </div>
+  </section>
+
+  <!-- ============ 趋势 ============ -->
+  <section class="view hidden" id="view-trend">
+    <div class="card">
+      <div class="card-title"><span>趋势曲线</span><span id="trendRangeText"></span></div>
+      <div class="chips" id="rangeRow" style="padding-top:0;margin-bottom:6px">
+        <button class="chip" data-range="7">近7天</button>
+        <button class="chip" data-range="30">近30天</button>
+        <button class="chip" data-range="90">近90天</button>
+        <button class="chip" data-range="0">全部</button>
+      </div>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+      <div class="legend">
+        <span><i class="lg-sys"></i>收缩压</span>
+        <span><i class="lg-dia"></i>舒张压</span>
+        <span>虚线 = 140 / 90 参考线</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>区间统计</span></div>
+      <div class="grid-stats" id="trendStats"></div>
+      <p class="hint">7 天视图按每次测量绘制；30 天以上按每日平均值绘制。</p>
+    </div>
+  </section>
+
+  <!-- ============ 提醒 ============ -->
+  <section class="view hidden" id="view-remind">
+    <div class="card">
+      <div class="card-title"><span>吃药提醒</span><button class="link" id="btnAddRemind">＋ 添加提醒</button></div>
+      <div id="remindList"></div>
+      <div class="permission-tip hidden" id="permTip" style="margin-top:10px">
+        提醒还没生效：需要允许<b>"闹钟和提醒"</b>权限。点下面的按钮去系统设置开启，返回后自动生效。
+      </div>
+      <button class="btn-ghost hidden" id="btnAskPerm" style="margin-top:10px">去开启"闹钟和提醒"权限</button>
+      <p class="hint" id="remindHint">提醒用系统通知弹出，声音和震动跟随你手机的通知设置；在系统设置 → 应用 → 血压记录 → 通知 里可调整。手机重启后会自动恢复提醒。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>说明</span></div>
+      <p class="hint" style="margin-top:0">
+        可以为不同成员分别设提醒；支持每天或每隔几天，一天可以设多个时间点。
+        修改提醒后立即生效，删除提醒后对应闹钟会一并取消。
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ 我的 ============ -->
+  <section class="view hidden" id="view-me">
+    <div class="card">
+      <div class="card-title"><span>成员管理</span><button class="link" id="btnAddUser2">＋ 添加成员</button></div>
+      <div id="userList"></div>
+      <p class="hint">每位成员的数据独立保存，可在页面顶部切换。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>数据备份</span></div>
+      <button class="btn-ghost" id="btnExport">导出备份（JSON）</button>
+      <button class="btn-ghost" id="btnImport">导入备份（选择文件）</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+      <button class="btn-ghost" id="btnImportPaste">导入备份（粘贴文本）</button>
+      <button class="btn-ghost danger" id="btnClear">清空当前成员记录</button>
+      <p class="hint">数据保存在本机，卸载应用或清除应用数据会丢失，建议定期导出备份。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>关于</span></div>
+      <p class="hint" style="margin-top:0">
+        分级参考《中国高血压防治指南》：正常 &lt;120/80；正常高值 120–139/80–89；
+        1 级 140–159/90–99；2 级 160–179/100–109；3 级 ≥180/≥110（高压、低压任一达到即按高级别计）；偏低 &lt;90/60。
+      </p>
+      <p class="hint">本应用仅用于日常自我记录与按时提醒，不能替代医生的诊断与治疗建议。血压持续偏高或身体不适请及时就医。</p>
+      <p class="hint">版本 2.1.1 · 数据仅存本机</p>
+    </div>
+  </section>
+</div>
+
+<nav class="tabbar">
+  <button class="tab active" data-view="record">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><em>记录</em>
+  </button>
+  <button class="tab" data-view="trend">
+    <svg viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg><em>趋势</em>
+  </button>
+  <button class="tab" data-view="remind">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 10v3.2l2.2 1.8M9 3.5 5.8 6M15 3.5 18.2 6"/></svg><em>提醒</em><i class="dot hidden" id="remindDot"></i>
+  </button>
+  <button class="tab" data-view="me">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><em>我的</em>
+  </button>
+</nav>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="modalCancel" style="margin-top:0">取消</button>
+      <button class="btn-primary" id="modalOk" style="margin-top:0">确定</button>
+    </div>
   </div>
 </div>
 
-<!-- ============ 提醒页 ============ -->
-<div class="view" id="view-remind">
-  <div id="alarmWarn" style="display:none">
-    <div class="warn">⚠️ 未授予「闹钟和提醒」权限，提醒可能不生效。
-      <br><button onclick="Native.requestExactAlarmPermission()">去授权</button>
-    </div>
-  </div>
-  <div class="card">
-    <b>＋ 新提醒</b>
-    <input id="rtitle" placeholder="提醒名称（如：降压药）" value="吃药提醒">
-    <div class="grid2">
-      <label class="small">提醒时间</label>
-      <label class="small">重复间隔</label>
-      <input id="rtime" type="time" value="08:00">
-      <select id="rinterval">
-        <option value="1">每天</option>
-        <option value="2">每2天</option>
-        <option value="3">每3天</option>
-        <option value="7">每周</option>
-      </select>
-    </div>
-    <label class="small">起始日期（隔几天提醒从这天算起）</label>
-    <input id="rstart" type="date">
-    <button style="width:100%" onclick="addRemind()">保存提醒</button>
-  </div>
-  <div class="card" id="rlist"></div>
-</div>
-
-<!-- ============ 我的页 ============ -->
-<div class="view" id="view-me">
-  <div class="card">
-    <b>数据备份</b>
-    <div class="row">
-      <button class="ghost" onclick="exportData()">📤 导出备份</button>
-      <button class="ghost" onclick="document.getElementById('impfile').click()">📥 导入备份</button>
-    </div>
-    <input type="file" id="impfile" accept=".json,application/json" style="display:none" onchange="importFile(this)">
-    <p class="small">导出的 JSON 文件可保存到手机或网盘；导入时直接选择该文件即可，无需复制粘贴。</p>
-  </div>
-  <div class="card">
-    <b>统计</b>
-    <p class="small" id="mestat"></p>
-  </div>
-</div>
-
-<div class="tabs">
-  <button class="active" onclick="show('record',this)">📝 记录</button>
-  <button onclick="show('trend',this)">📈 趋势</button>
-  <button onclick="show('remind',this)">⏰ 提醒</button>
-  <button onclick="show('me',this)">👤 我的</button>
-</div>
+<div id="toast"></div>
 
 <script>
-// ---------- 基础存储（多用户，key: bpTracker.v2） ----------
-var DB_KEY = 'bpTracker.v2';
-function db() { try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch(e) { return {}; } }
-function saveDb(d) { localStorage.setItem(DB_KEY, JSON.stringify(d)); }
-function curUser() { var d = db(); return d._cur || (d._users && d._users[0]) || '默认用户'; }
-function users() { var d = db(); return d._users || (d._users = ['默认用户'], saveDb(d), d._users); }
-function recs() { var d = db(); return d[curUser()] || []; }
-function setRecs(r) { var d = db(); d[curUser()] = r; saveDb(d); }
+(function () {
+  'use strict';
 
-function classify(s, d2) {
-  if (s >= 140 || d2 >= 90) return ['偏高', 'hi'];
-  if (s >= 120) return ['正常偏高', 'mid'];
-  return ['正常', 'ok'];
-}
+  /* ================= 常量 / 工具 ================= */
+  var LS_KEY = 'bpTracker.v2';
+  var LS_REM = 'bpTracker.reminders';
+  var LEGACY_KEY = 'bp';
+  var PERIODS = ['晨起', '上午', '中午', '下午', '晚间', '睡前'];
 
-// ---------- 用户 ----------
-function refreshUserSel() {
-  var sel = document.getElementById('user'), us = users(), u = curUser();
-  sel.innerHTML = us.map(function(x){ return '<option'+(x===u?' selected':'')+'>'+x+'</option>'; }).join('');
-  document.getElementById('whoami').textContent = '· ' + u;
-}
-function switchUser() { var d = db(); d._cur = document.getElementById('user').value; saveDb(d); refreshUserSel(); render(); drawChart(7); }
-function addUser() {
-  var n = prompt('新用户名：'); if (!n) return;
-  var d = db(); (d._users = d._users || []).push(n); d._cur = n; saveDb(d);
-  refreshUserSel(); render(); drawChart(7);
-}
-function delUser() {
-  var u = curUser();
-  if (!confirm('删除用户「'+u+'」及其全部记录？')) return;
-  var d = db(); d._users = d._users.filter(function(x){return x!==u;}); delete d[u];
-  d._cur = d._users[0] || '默认用户'; saveDb(d);
-  refreshUserSel(); render(); drawChart(7);
-}
-
-// ---------- 记录 ----------
-function nowTime() { var t = new Date(); return ('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2); }
-function addRecord() {
-  var s = +document.getElementById('sys').value, d2 = +document.getElementById('dia').value;
-  if (!s || !d2) { alert('请填写高压和低压'); return; }
-  var r = recs();
-  r.unshift({
-    date: document.getElementById('date').value || new Date().toISOString().slice(0,10),
-    time: document.getElementById('time').value || nowTime(),
-    sys: s, dia: d2, pul: +document.getElementById('pul').value || 0
-  });
-  setRecs(r); render(); drawChart(7);
-}
-function delRecord(i) { var r = recs(); r.splice(i,1); setRecs(r); render(); drawChart(7); }
-function render() {
-  var r = recs(), html = '<b>历史记录（'+r.length+' 条）</b>';
-  r.forEach(function(x,i){
-    var c = classify(x.sys, x.dia);
-    html += '<div class="item"><div>'+x.date+' '+(x.time||'')+'<br><b>'+x.sys+'/'+x.dia+'</b> mmHg'
-         +(x.pul?' · 心率 '+x.pul:'')+' <span class="tag '+c[1]+'">'+c[0]+'</span></div>'
-         +'<button class="del" onclick="delRecord('+i+')">删除</button></div>';
-  });
-  document.getElementById('list').innerHTML = html || '<span class="small">暂无记录</span>';
-  var all = db(), total = 0;
-  users().forEach(function(u){ total += (all[u]||[]).length; });
-  document.getElementById('mestat').textContent = '共 '+users().length+' 位用户，'+total+' 条记录';
-}
-
-// ---------- 图表 ----------
-function drawChart(days) {
-  var cv = document.getElementById('chart'), ctx = cv.getContext('2d');
-  var W = cv.width, H = cv.height;
-  ctx.clearRect(0,0,W,H);
-  var r = recs().slice(0, days).reverse();
-  document.getElementById('stat').textContent = r.length ? '最近 '+r.length+' 条：最新 '+r[r.length-1].sys+'/'+r[r.length-1].dia+' mmHg'
-    : '暂无数据';
-  if (!r.length) return;
-  var pad = 40, vals = [];
-  r.forEach(function(x){ vals.push(x.sys, x.dia); });
-  var max = Math.max.apply(null, vals) + 20, min = Math.min.apply(null, vals) - 20;
-  function Y(v){ return H - pad - (v-min)/(max-min)*(H-2*pad); }
-  function X(i){ return pad + i*(W-2*pad)/Math.max(1, r.length-1); }
-  // 网格
-  ctx.strokeStyle='#eee'; ctx.fillStyle='#999'; ctx.font='12px sans-serif';
-  for(var g=0;g<5;g++){
-    var v = min + (max-min)*g/4, y = Y(v);
-    ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y); ctx.stroke();
-    ctx.fillText(Math.round(v), 4, y+4);
-  }
-  // 两条线
-  [['sys','#e74c3c'],['dia','#2f6fed']].forEach(function(cfg){
-    ctx.beginPath(); ctx.strokeStyle = cfg[1]; ctx.lineWidth = 2;
-    r.forEach(function(x,i){ i?ctx.lineTo(X(i),Y(x[cfg[0]])):ctx.moveTo(X(i),Y(x[cfg[0]])); });
-    ctx.stroke();
-    r.forEach(function(x,i){
-      ctx.beginPath(); ctx.fillStyle = cfg[1];
-      ctx.arc(X(i),Y(x[cfg[0]]),3,0,7); ctx.fill();
+  function byId(id) { return document.getElementById(id); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtDate(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fmtTime(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function weekName(ts) { return '日一二三四五六'.charAt(new Date(ts).getDay()); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
-  });
-  ctx.fillStyle='#e74c3c'; ctx.fillText('● 高压', W-120, 20);
-  ctx.fillStyle='#2f6fed'; ctx.fillText('● 低压', W-60, 20);
-}
+  }
+  function each(list, fn) { for (var i = 0; i < list.length; i++) fn(list[i], i); }
+  function sum(arr, key) { var s = 0; for (var i = 0; i < arr.length; i++) s += arr[i][key]; return s; }
+  function epochDay(ts) { return Math.floor(ts / 86400000); }
 
-// ---------- 提醒 ----------
-var REM_KEY = 'bpTracker.reminders';
-function reminds(){ try { return JSON.parse(localStorage.getItem(REM_KEY) || '[]'); } catch(e){ return []; } }
-function saveReminds(a){ localStorage.setItem(REM_KEY, JSON.stringify(a)); Native.syncReminders(JSON.stringify(a)); }
-function addRemind() {
-  var t = (document.getElementById('rtime').value || '08:00').split(':');
-  var a = reminds();
-  a.push({
-    id: 'r'+Date.now(),
-    userId: curUser(),
-    title: document.getElementById('rtitle').value || '吃药提醒',
-    hour: +t[0], minute: +t[1],
-    intervalDays: +document.getElementById('rinterval').value,
-    startDay: document.getElementById('rstart').value || new Date().toISOString().slice(0,10),
-    enabled: true
-  });
-  saveReminds(a); renderReminds();
-}
-function delRemind(id) { saveReminds(reminds().filter(function(r){return r.id!==id;})); renderReminds(); }
-function toggleRemind(id, el) {
-  var a = reminds();
-  a.forEach(function(r){ if (r.id===id) r.enabled = el.checked; });
-  saveReminds(a); renderReminds();
-}
-function renderReminds() {
-  var a = reminds(), u = curUser(), html = '<b>我的提醒</b>';
-  var mine = a.filter(function(r){ return r.userId===u; });
-  if (!mine.length) html += '<p class="small">暂无提醒</p>';
-  mine.forEach(function(r){
-    html += '<div class="remind"><b>'+r.title+'</b> '
-         + ('0'+r.hour).slice(-2)+':'+('0'+r.minute).slice(-2)
-         + ' · ' + (r.intervalDays===1?'每天':'每'+r.intervalDays+'天')
-         + '<br><label class="small"><input type="checkbox" class="switch" '+(r.enabled?'checked':'')
-         + ' onchange="toggleRemind(\''+r.id+'\',this)"> 启用</label>'
-         + '<button class="del" style="float:right" onclick="delRemind(\''+r.id+'\')">删除</button></div>';
-  });
-  document.getElementById('rlist').innerHTML = html;
-  document.getElementById('rstart').value = new Date().toISOString().slice(0,10);
-}
-function checkAlarmPerm() {
-  try {
-    var st = JSON.parse(Native.reminderStatus());
-    document.getElementById('alarmWarn').style.display = st.exact ? 'none' : 'block';
-  } catch(e) { document.getElementById('alarmWarn').style.display = 'none'; }
-}
-
-// ---------- 备份（v2.2：直接选 JSON 文件导入） ----------
-function exportData() {
-  var all = { app: 'bp-tracker', version: 2, exportedAt: new Date().toISOString(), data: db(), reminders: reminds() };
-  var blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'bp-backup-' + new Date().toISOString().slice(0,10) + '.json';
-  document.body.appendChild(a); a.click(); a.remove();
-}
-function importFile(input) {
-  var f = input.files && input.files[0];
-  if (!f) return;
-  var reader = new FileReader();
-  reader.onload = function() {
+  /* ================= 存储 ================= */
+  var storageOK = true;
+  (function () {
     try {
-      var obj = JSON.parse(reader.result);
-      var data = obj.data || obj;               // 兼容旧版纯数据格式
-      if (!confirm('导入将覆盖当前所有用户数据，确定？')) return;
-      if (data._users) { saveDb(data); refreshUserSel(); }
-      if (obj.reminders) { saveReminds(obj.reminders); }
-      render(); drawChart(7); renderReminds();
-      alert('导入成功：' + users().length + ' 位用户');
-    } catch(e) { alert('文件格式不正确，请选择本应用导出的 JSON 备份文件'); }
-  };
-  reader.readAsText(f);
-  input.value = '';
-}
+      localStorage.setItem('__bp_probe__', '1');
+      if (localStorage.getItem('__bp_probe__') !== '1') storageOK = false;
+      localStorage.removeItem('__bp_probe__');
+    } catch (e) { storageOK = false; }
+  })();
 
-// ---------- 标签页 ----------
-function show(v, btn) {
-  document.querySelectorAll('.view').forEach(function(x){ x.classList.remove('active'); });
-  document.getElementById('view-'+v).classList.add('active');
-  document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.remove('active'); });
-  btn.classList.add('active');
-  if (v==='trend') drawChart(7);
-  if (v==='remind') { checkAlarmPerm(); renderReminds(); }
-}
+  var state = null;
+  var reminders = [];          // 提醒全列表（含所有成员）
+  var editingId = null;
+  var editingRemindId = null;
+  var activePeriod = '';
+  var chartRange = 7;
+  var currentView = 'record';
+  var remindSeen = false;      // 是否看过提醒页（控制红点）
 
-// ---------- 初始化 ----------
-(function() {
-  document.getElementById('date').value = new Date().toISOString().slice(0,10);
-  document.getElementById('time').value = nowTime();
-  document.getElementById('rstart').value = new Date().toISOString().slice(0,10);
-  refreshUserSel(); render(); renderReminds();
-  try { checkAlarmPerm(); } catch(e) {}
+  function defaultState() {
+    var u = { id: uid(), name: '我', createdAt: Date.now() };
+    return { version: 2, users: [u], activeUserId: u.id, records: [] };
+  }
+
+  function normalize(st) {
+    if (!st || typeof st !== 'object') return null;
+    if (!Array.isArray(st.users) || !st.users.length || !Array.isArray(st.records)) return null;
+    st.users = st.users.filter(function (u) { return u && u.id; }).map(function (u) {
+      return { id: String(u.id), name: String(u.name || '成员'), createdAt: +u.createdAt || Date.now() };
+    });
+    if (!st.users.length) return null;
+    st.records = st.records.filter(function (r) {
+      return r && r.id && r.userId && isFinite(r.ts) && isFinite(r.sys) && isFinite(r.dia);
+    }).map(function (r) {
+      return {
+        id: String(r.id), userId: String(r.userId), ts: +r.ts, sys: +r.sys, dia: +r.dia,
+        pul: +r.pul || 0, period: r.period ? String(r.period) : '', note: r.note ? String(r.note) : ''
+      };
+    });
+    var ids = {};
+    st.users.forEach(function (u) { ids[u.id] = 1; });
+    st.records = st.records.filter(function (r) { return ids[r.userId]; });
+    if (!ids[st.activeUserId]) st.activeUserId = st.users[0].id;
+    st.version = 2;
+    return st;
+  }
+
+  // 兼容 v1：旧数据是 bp = [{date,sys,dia,pul}]
+  function migrateLegacy() {
+    var arr = null;
+    try { arr = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null'); } catch (e) { arr = null; }
+    if (!Array.isArray(arr) || !arr.length) return null;
+    var st = defaultState();
+    arr.forEach(function (x) {
+      if (!x) return;
+      var d = new Date(String(x.date || '') + 'T12:00:00');
+      var ts = isNaN(d.getTime()) ? Date.now() : d.getTime();
+      var sys = +x.sys, dia = +x.dia;
+      if (!isFinite(sys) || !isFinite(dia) || sys <= 0 || dia <= 0) return;
+      st.records.push({ id: uid(), userId: st.users[0].id, ts: ts, sys: sys, dia: dia, pul: +x.pul || 0, period: '', note: '' });
+    });
+    return st.records.length ? st : null;
+  }
+
+  function loadState() {
+    var raw = null;
+    try { raw = localStorage.getItem(LS_KEY); } catch (e) { raw = null; }
+    if (raw) {
+      var parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+      var st = normalize(parsed);
+      if (st) return st;
+    }
+    var legacy = migrateLegacy();
+    if (legacy) { saveState(legacy); return legacy; }
+    return defaultState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(state));
+    } catch (e) {
+      showBanner('写入本机存储失败（可能空间不足），本次修改可能未保存。');
+    }
+  }
+
+  /* ================= 提醒：数据 ================= */
+  function loadReminders() {
+    var raw = null;
+    try { raw = localStorage.getItem(LS_REM); } catch (e) { raw = null; }
+    if (!raw) return [];
+    var arr = null;
+    try { arr = JSON.parse(raw); } catch (e) { arr = null; }
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (r) {
+      return r && r.id && r.userId && isFinite(r.hour) && isFinite(r.minute);
+    }).map(function (r) {
+      return {
+        id: String(r.id), userId: String(r.userId),
+        title: String(r.title || '吃药提醒').slice(0, 30),
+        hour: r.hour, minute: r.minute,
+        intervalDays: Math.max(1, Math.min(365, +r.intervalDays || 1)),
+        startDay: +r.startDay || epochDay(Date.now()),
+        enabled: r.enabled !== false
+      };
+    });
+  }
+  function saveReminders() {
+    try { localStorage.setItem(LS_REM, JSON.stringify(reminders)); } catch (e) {}
+    pushRemindersNative();
+  }
+
+  // 提醒通知里要显示成员名，这里带上当前所有成员的映射
+  function nativeReminderList() {
+    var userMap = {};
+    each(state.users, function (u) { userMap[u.id] = u.name; });
+    return reminders.map(function (r) {
+      return {
+        id: r.id,
+        title: r.title,
+        hour: r.hour, minute: r.minute,
+        intervalDays: r.intervalDays,
+        startDay: r.startDay,
+        userLabel: userMap[r.userId] || '',
+        enabled: r.enabled
+      };
+    });
+  }
+
+  function pushRemindersNative() {
+    try {
+      if (window.AndroidBP && window.AndroidBP.syncReminders) {
+        window.AndroidBP.syncReminders(JSON.stringify(nativeReminderList()));
+      }
+    } catch (e) {}
+  }
+
+  function nextTriggerTs(r) {
+    var now = new Date();
+    var today = epochDay(now.getTime());
+    var day = today;
+    if (((day - r.startDay) % r.intervalDays) !== 0) {
+      var offset = r.intervalDays - ((day - r.startDay) % r.intervalDays);
+      if (offset < 0) offset += r.intervalDays;
+      day += offset;
+    }
+    for (var guard = 0; guard < 400; guard++) {
+      var t = new Date(day * 86400000);
+      t.setHours(r.hour, r.minute, 0, 0);
+      if (t.getTime() > now.getTime() + 1000) return t.getTime();
+      day += r.intervalDays;
+    }
+    return null;
+  }
+
+  function remindIntervalText(r) {
+    return r.intervalDays === 1 ? '每天' : '每 ' + r.intervalDays + ' 天';
+  }
+
+  /* ================= 提示 / 弹窗 ================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = byId('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+
+  var modalCb = { ok: null };
+  function openModal(cfg) {
+    byId('modalTitle').textContent = cfg.title || '';
+    byId('modalBody').innerHTML = cfg.html || '';
+    var ok = byId('modalOk'), cancel = byId('modalCancel');
+    ok.textContent = cfg.okText || '确定';
+    cancel.textContent = cfg.cancelText || '取消';
+    cancel.style.display = cfg.hideCancel ? 'none' : '';
+    modalCb.ok = cfg.onOk || null;
+    byId('modal').classList.remove('hidden');
+  }
+  function closeModal() {
+    byId('modal').classList.add('hidden');
+    modalCb.ok = null;
+  }
+  function showPrompt(title, initial, okText, cb) {
+    openModal({
+      title: title,
+      html: '<input id="promptInput" class="modal-input" type="text" maxlength="12" value="' + esc(initial || '') + '" placeholder="输入名称">',
+      okText: okText,
+      onOk: function () {
+        var v = byId('promptInput').value.trim();
+        if (!v) { showToast('请输入名称'); return false; }
+        cb(v);
+        return true;
+      }
+    });
+    setTimeout(function () {
+      var i = byId('promptInput');
+      if (i) { i.focus(); i.select(); }
+    }, 60);
+  }
+
+  /* ================= 业务数据 ================= */
+  function activeUser() {
+    for (var i = 0; i < state.users.length; i++) if (state.users[i].id === state.activeUserId) return state.users[i];
+    return state.users[0];
+  }
+  function userRecords() {
+    var uidA = activeUser().id;
+    return state.records.filter(function (r) { return r.userId === uidA; })
+      .sort(function (a, b) { return b.ts - a.ts; });
+  }
+  function classify(sys, dia) {
+    if (sys >= 180 || dia >= 110) return { label: '3级偏高', cls: 'lvl3' };
+    if (sys >= 160 || dia >= 100) return { label: '2级偏高', cls: 'lvl2' };
+    if (sys >= 140 || dia >= 90) return { label: '1级偏高', cls: 'lvl1' };
+    if (sys < 90 || dia < 60) return { label: '偏低', cls: 'low' };
+    if (sys >= 120 || dia >= 80) return { label: '正常高值', cls: 'warn' };
+    return { label: '正常', cls: 'ok' };
+  }
+
+  /* ================= 渲染：顶部成员 ================= */
+  function renderChips() {
+    var html = '';
+    each(state.users, function (u) {
+      html += '<button class="chip' + (u.id === state.activeUserId ? ' active' : '') + '" data-uid="' + u.id + '">' + esc(u.name) + '</button>';
+    });
+    byId('userChips').innerHTML = html;
+  }
+
+  /* ================= 渲染：概览 ================= */
+  function renderHero() {
+    var recs = userRecords();
+    var hero = recs[0];
+    var todayKey = fmtDate(Date.now());
+    var todayCnt = recs.filter(function (r) { return fmtDate(r.ts) === todayKey; }).length;
+    var tag = byId('heroTag');
+
+    if (!hero) {
+      byId('heroSys').textContent = '--';
+      byId('heroDia').textContent = '--';
+      tag.textContent = '无数据';
+      tag.className = 'tag none';
+      byId('heroSub').textContent = '还没有记录，填写下面表单添加第一条';
+    } else {
+      var c = classify(hero.sys, hero.dia);
+      byId('heroSys').textContent = hero.sys;
+      byId('heroDia').textContent = hero.dia;
+      tag.textContent = c.label;
+      tag.className = 'tag ' + c.cls;
+      var isToday = fmtDate(hero.ts) === todayKey;
+      var sub = (isToday ? '今天 ' : fmtDate(hero.ts) + ' ') + fmtTime(hero.ts);
+      if (hero.period) sub += ' · ' + hero.period;
+      if (isToday) sub += ' · 今日共 ' + todayCnt + ' 次';
+      byId('heroSub').textContent = sub;
+    }
+
+    byId('statToday').textContent = String(todayCnt);
+
+    var from = Date.now() - 7 * 86400000;
+    var week = recs.filter(function (r) { return r.ts >= from; });
+    byId('statAvg').textContent = week.length
+      ? Math.round(sum(week, 'sys') / week.length) + '/' + Math.round(sum(week, 'dia') / week.length)
+      : '--';
+    byId('statCount').textContent = String(recs.length);
+  }
+
+  /* ================= 渲染：记录列表 ================= */
+  function recordRow(r) {
+    var c = classify(r.sys, r.dia);
+    return '<div class="rec">'
+      + '<div class="rec-time"><b>' + fmtTime(r.ts) + '</b>' + (r.period ? '<span class="period">' + esc(r.period) + '</span>' : '') + '</div>'
+      + '<div class="rec-main">'
+      + '<div class="rec-val"><b>' + r.sys + '</b><i>/</i><b>' + r.dia + '</b><em>mmHg</em><span class="tag ' + c.cls + '">' + c.label + '</span></div>'
+      + (r.pul ? '<div class="rec-sub">心率 ' + r.pul + ' 次/分</div>' : '')
+      + (r.note ? '<div class="rec-sub">' + esc(r.note) + '</div>' : '')
+      + '</div>'
+      + '<div class="rec-act"><button data-act="edit" data-id="' + r.id + '">编辑</button><button data-act="del" data-id="' + r.id + '">删除</button></div>'
+      + '</div>';
+  }
+
+  function renderList() {
+    var recs = userRecords();
+    var box = byId('list');
+    byId('listCount').textContent = recs.length ? recs.length + ' 条' : '';
+    if (!recs.length) {
+      box.innerHTML = '<div class="empty">还没有记录<span>填写高压和低压后点"保存记录"</span></div>';
+      return;
+    }
+    var groups = [], map = {};
+    each(recs, function (r) {
+      var k = fmtDate(r.ts);
+      if (!map[k]) { map[k] = { key: k, ts: r.ts, items: [] }; groups.push(map[k]); }
+      map[k].items.push(r);
+    });
+    var todayKey = fmtDate(Date.now());
+    var yestKey = fmtDate(Date.now() - 86400000);
+    var html = '';
+    each(groups, function (g) {
+      var label = g.key === todayKey ? '今天' : (g.key === yestKey ? '昨天' : g.key.slice(5));
+      html += '<div class="day"><div class="day-hd"><b>' + label + '</b><span>周' + weekName(g.ts) + ' · ' + g.items.length + ' 次</span></div>';
+      each(g.items, function (r) { html += recordRow(r); });
+      html += '</div>';
+    });
+    box.innerHTML = html;
+  }
+
+  /* ================= 渲染：趋势 ================= */
+  function rangeRecords() {
+    var recs = userRecords();
+    if (chartRange === 0) return recs;
+    var from = Date.now() - chartRange * 86400000;
+    return recs.filter(function (r) { return r.ts >= from; });
+  }
+
+  function buildSeries(listAsc) {
+    if (chartRange === 7) {
+      return listAsc.map(function (r) { return { t: r.ts, sys: r.sys, dia: r.dia }; });
+    }
+    var map = {}, arr = [];
+    each(listAsc, function (r) {
+      var k = fmtDate(r.ts);
+      if (!map[k]) { map[k] = { k: k, ss: 0, dd: 0, n: 0 }; arr.push(map[k]); }
+      map[k].ss += r.sys; map[k].dd += r.dia; map[k].n++;
+    });
+    return arr.map(function (g) {
+      return {
+        t: new Date(g.k + 'T12:00:00').getTime(),
+        sys: Math.round(g.ss / g.n),
+        dia: Math.round(g.dd / g.n)
+      };
+    });
+  }
+
+  function renderTrend() {
+    each(document.querySelectorAll('#rangeRow .chip'), function (b) {
+      b.classList.toggle('active', +b.getAttribute('data-range') === chartRange);
+    });
+    var list = rangeRecords();
+    var box = byId('trendStats');
+    if (!list.length) {
+      box.innerHTML = '<div class="gs" style="grid-column:1/-1"><span>该时间范围内</span><b>暂无记录</b></div>';
+    } else {
+      var n = list.length;
+      box.innerHTML =
+        '<div class="gs"><span>平均</span><b>' + Math.round(sum(list, 'sys') / n) + '/' + Math.round(sum(list, 'dia') / n) + '</b></div>' +
+        '<div class="gs"><span>记录次数</span><b>' + n + ' 次</b></div>' +
+        '<div class="gs"><span>最高</span><b>' + Math.max.apply(null, list.map(function (r) { return r.sys; })) + '/' + Math.max.apply(null, list.map(function (r) { return r.dia; })) + '</b></div>' +
+        '<div class="gs"><span>最低</span><b>' + Math.min.apply(null, list.map(function (r) { return r.sys; })) + '/' + Math.min.apply(null, list.map(function (r) { return r.dia; })) + '</b></div>';
+    }
+    byId('trendRangeText').textContent = chartRange === 0 ? '全部记录' : '近 ' + chartRange + ' 天';
+    if (currentView === 'trend') requestAnimationFrame(drawChart);
+  }
+
+  function cssVar(name, fallback) {
+    var v = getComputedStyle(document.documentElement).getPropertyValue(name);
+    v = (v || '').trim();
+    return v || fallback;
+  }
+
+  function drawChart() {
+    var cv = byId('chart');
+    var box = cv.parentNode;
+    var W = Math.max(240, box.clientWidth || 300);
+    var H = 232;
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    var cMuted = cssVar('--muted', '#7b8494');
+    var cGrid = cssVar('--line', '#e8ebf1');
+    var cCard = cssVar('--card', '#ffffff');
+    var cSys = cssVar('--chart-sys', '#e5484d');
+    var cDia = cssVar('--chart-dia', '#3b82f6');
+
+    var listAsc = rangeRecords().slice().sort(function (a, b) { return a.ts - b.ts; });
+    var pts = listAsc.length ? buildSeries(listAsc) : [];
+
+    var L = 34, R = 10, T = 14, B = 24;
+    var pw = W - L - R, ph = H - T - B;
+
+    if (!pts.length) {
+      ctx.fillStyle = cMuted;
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('这段时间还没有记录', W / 2, H / 2);
+      return;
+    }
+
+    var vals = [90, 140];
+    each(pts, function (p) { vals.push(p.sys, p.dia); });
+    var lo = Math.floor((Math.min.apply(null, vals) - 10) / 20) * 20;
+    var hi = Math.ceil((Math.max.apply(null, vals) + 10) / 20) * 20;
+    if (hi - lo < 60) hi = lo + 60;
+    var span = hi - lo;
+    var step = span <= 120 ? 20 : (span <= 240 ? 40 : 50);
+
+    var t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    function X(t) { return t1 === t0 ? L + pw / 2 : L + (t - t0) / (t1 - t0) * pw; }
+    function Y(v) { return T + ph * (hi - v) / span; }
+
+    // 网格与 Y 轴刻度
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 1;
+    for (var v = lo; v <= hi + 0.01; v += step) {
+      var gy = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = cGrid;
+      ctx.beginPath();
+      ctx.moveTo(L, gy);
+      ctx.lineTo(L + pw, gy);
+      ctx.stroke();
+      ctx.fillStyle = cMuted;
+      ctx.fillText(String(v), L - 6, gy);
+    }
+
+    // 140 / 90 参考线
+    function refLine(val, color) {
+      if (val < lo || val > hi) return;
+      var y = Math.round(Y(val)) + 0.5;
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(L, y);
+      ctx.lineTo(L + pw, y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    refLine(140, cSys);
+    refLine(90, cDia);
+
+    // 曲线
+    function series(key, color, fillTop) {
+      var i, p;
+      if (fillTop) {
+        ctx.beginPath();
+        ctx.moveTo(X(pts[0].t), T + ph);
+        for (i = 0; i < pts.length; i++) { p = pts[i]; ctx.lineTo(X(p.t), Y(p[key])); }
+        ctx.lineTo(X(pts[pts.length - 1].t), T + ph);
+        ctx.closePath();
+        var grad = ctx.createLinearGradient(0, T, 0, T + ph);
+        grad.addColorStop(0, fillTop);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      for (i = 0; i < pts.length; i++) {
+        p = pts[i];
+        if (i === 0) ctx.moveTo(X(p.t), Y(p[key])); else ctx.lineTo(X(p.t), Y(p[key]));
+      }
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+
+    series('sys', cSys, 'rgba(229,72,77,.16)');
+    series('dia', cDia, null);
+
+    // 数据点
+    if (pts.length <= 45) {
+      each(pts, function (p) {
+        [['sys', cSys], ['dia', cDia]].forEach(function (pair) {
+          ctx.beginPath();
+          ctx.arc(X(p.t), Y(p[pair[0]]), 2.4, 0, Math.PI * 2);
+          ctx.fillStyle = cCard;
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = pair[1];
+          ctx.stroke();
+        });
+      });
+    }
+
+    // 最近一个点加重
+    var last = pts[pts.length - 1];
+    [['sys', cSys], ['dia', cDia]].forEach(function (pair) {
+      ctx.beginPath();
+      ctx.arc(X(last.t), Y(last[pair[0]]), 4, 0, Math.PI * 2);
+      ctx.fillStyle = pair[1];
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = cCard;
+      ctx.stroke();
+    });
+
+    // X 轴日期：按时间等分取 4 个位置，再吸附到最近的数据点，避免标签重叠
+    var showTime = (t1 - t0) < 26 * 3600000;
+    ctx.font = '10px sans-serif';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = cMuted;
+    var usedLabels = {};
+    var lastX = -999;
+    each([0, 0.34, 0.67, 1], function (f) {
+      var targetT = t0 + (t1 - t0) * f;
+      var bi = 0, best = Infinity;
+      for (var i = 0; i < pts.length; i++) {
+        var diff = Math.abs(pts[i].t - targetT);
+        if (diff < best) { best = diff; bi = i; }
+      }
+      var t = pts[bi].t;
+      var x = X(t);
+      if (x - lastX < 56) return;
+      var lb = showTime ? fmtTime(t) : fmtDate(t).slice(5);
+      if (usedLabels[lb]) return;
+      usedLabels[lb] = 1;
+      lastX = x;
+      ctx.textAlign = x < L + 14 ? 'left' : (x > L + pw - 14 ? 'right' : 'center');
+      ctx.fillText(lb, x, H - 7);
+    });
+  }
+
+  /* ================= 渲染：提醒 ================= */
+  var hasNative = false;
+  var alarmExact = true;
+  (function () {
+    try {
+      if (window.AndroidBP && window.AndroidBP.reminderStatus) {
+        var s = String(window.AndroidBP.reminderStatus() || '');
+        hasNative = s.charAt(0) === '1';
+        alarmExact = s.indexOf('exact') >= 0;
+      }
+    } catch (e) {}
+  })();
+
+  function renderReminders() {
+    var box = byId('remindList');
+    var mine = reminders.slice().sort(function (a, b) {
+      return (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute);
+    });
+    if (!mine.length) {
+      box.innerHTML = '<div class="empty">还没有提醒<span>点右上角"＋ 添加提醒"</span></div>';
+    } else {
+      var userMap = {};
+      each(state.users, function (u) { userMap[u.id] = u.name; });
+      var html = '';
+      each(mine, function (r) {
+        var next = r.enabled ? nextTriggerTs(r) : null;
+        var nextText = r.enabled
+          ? (next ? '下次：' + fmtDate(next) + ' ' + fmtTime(next) + '（周' + weekName(next) + '）' : '下次时间待定')
+          : '已关闭';
+        var who = userMap[r.userId] ? '<span class="rem-badge">' + esc(userMap[r.userId]) + '</span>' : '';
+        html += '<div class="urow">'
+          + '<div class="uinfo">'
+          + '<span class="rem-time">' + pad(r.hour) + ':' + pad(r.minute) + '</span>'
+          + '<span class="rem-badge">' + remindIntervalText(r) + '</span>'
+          + '<span class="rem-badge">' + esc(r.title) + '</span>'
+          + who
+          + '<div class="rem-next">' + nextText + '</div>'
+          + '</div>'
+          + '<div class="uact">'
+          + '<button data-ract="toggle" data-rid="' + r.id + '">' + (r.enabled ? '关闭' : '开启') + '</button>'
+          + '<button data-ract="edit" data-rid="' + r.id + '">编辑</button>'
+          + '<button data-ract="del" data-rid="' + r.id + '" style="color:var(--hi)">删除</button>'
+          + '</div>'
+          + '</div>'
+          // 开关放在第二行说明下方，避免太挤；这里用 uact 三按钮足够直观
+          + '';
+      });
+      box.innerHTML = html;
+    }
+    var needPerm = hasNative && !alarmExact;
+    byId('permTip').classList.toggle('hidden', !needPerm);
+    byId('btnAskPerm').classList.toggle('hidden', !needPerm);
+  }
+
+  function updateRemindDot() {
+    var nexts = [];
+    each(reminders, function (r) {
+      if (!r.enabled) return;
+      var t = nextTriggerTs(r);
+      if (t) nexts.push(t);
+    });
+    nexts.sort(function (a, b) { return a - b; });
+    var soon = nexts.length && (nexts[0] - Date.now()) < 12 * 3600000;
+    byId('remindDot').classList.toggle('hidden', !(soon && !remindSeen && currentView !== 'remind'));
+  }
+
+  function openRemindEditor(existing) {
+    var isEdit = !!existing;
+    var html =
+      '<div class="grid2">'
+      + '<label class="field"><span>提醒时间</span><input id="rTime" type="time" value="' + (isEdit ? pad(existing.hour) + ':' + pad(existing.minute) : '08:00') + '"></label>'
+      + '<label class="field"><span>隔几天一次（1 = 每天）</span><input id="rInterval" type="number" inputmode="numeric" min="1" max="365" value="' + (isEdit ? existing.intervalDays : 1) + '"></label>'
+      + '<label class="field span2"><span>提醒名称</span><input id="rTitle" type="text" maxlength="20" value="' + esc(isEdit ? existing.title : '吃药提醒') + '" placeholder="如：降压药"></label>'
+      + '<label class="field span2"><span>提醒对象</span><select id="rUser" class="modal-input" style="width:100%">'
+      + (function () {
+          var s = '';
+          each(state.users, function (u) {
+            var sel = isEdit ? (existing.userId === u.id) : (u.id === state.activeUserId);
+            s += '<option value="' + u.id + '"' + (sel ? ' selected' : '') + '>' + esc(u.name) + '</option>';
+          });
+          return s;
+        })()
+      + '</select></label>'
+      + '</div>';
+    openModal({
+      title: isEdit ? '编辑提醒' : '添加提醒',
+      html: html,
+      okText: isEdit ? '保存' : '添加',
+      onOk: function () {
+        var t = byId('rTime').value.split(':');
+        var hour = parseInt(t[0], 10), minute = parseInt(t[1], 10);
+        if (!isFinite(hour) || !isFinite(minute)) { showToast('请选择提醒时间'); return false; }
+        var interval = parseInt(byId('rInterval').value, 10) || 1;
+        if (interval < 1 || interval > 365) { showToast('间隔天数应为 1–365'); return false; }
+        var title = byId('rTitle').value.trim() || '吃药提醒';
+        var userId = byId('rUser').value;
+        if (isEdit) {
+          existing.hour = hour; existing.minute = minute;
+          existing.intervalDays = interval; existing.title = title;
+          existing.userId = userId;
+        } else {
+          reminders.push({
+            id: uid(), userId: userId, title: title,
+            hour: hour, minute: minute,
+            intervalDays: interval, startDay: epochDay(Date.now()),
+            enabled: true
+          });
+        }
+        saveReminders();
+        renderReminders();
+        updateRemindDot();
+        showToast(isEdit ? '提醒已更新' : '提醒已添加');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 渲染：成员管理 ================= */
+  function renderUsers() {
+    var counts = {};
+    each(state.records, function (r) { counts[r.userId] = (counts[r.userId] || 0) + 1; });
+    var html = '';
+    each(state.users, function (u) {
+      var active = u.id === state.activeUserId;
+      var remCnt = reminders.filter(function (r) { return r.userId === u.id && r.enabled; }).length;
+      html += '<div class="urow">'
+        + '<div class="uinfo"><b>' + esc(u.name) + '</b>'
+        + (active ? ' <span class="tag ok">当前</span>' : '')
+        + '<div class="rec-sub">' + (counts[u.id] || 0) + ' 条记录 · ' + remCnt + ' 个提醒</div></div>'
+        + '<div class="uact">'
+        + (active ? '' : '<button data-uact="switch" data-uid="' + u.id + '">切换</button>')
+        + '<button data-uact="rename" data-uid="' + u.id + '">改名</button>'
+        + '<button data-uact="remove" data-uid="' + u.id + '">删除</button>'
+        + '</div></div>';
+    });
+    byId('userList').innerHTML = html;
+  }
+
+  /* ================= 渲染总入口 ================= */
+  function renderAll() {
+    renderChips();
+    renderHero();
+    renderList();
+    renderUsers();
+    renderTrend();
+    renderReminders();
+    updateRemindDot();
+  }
+
+  /* ================= 表单 ================= */
+  function markPeriodUI() {
+    each(document.querySelectorAll('#periodRow .pchip'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-period') === activePeriod);
+    });
+  }
+
+  function buildPeriodRow() {
+    var html = '';
+    each(PERIODS, function (p) {
+      html += '<button class="pchip" data-period="' + p + '">' + p + '</button>';
+    });
+    byId('periodRow').innerHTML = html;
+    markPeriodUI();
+  }
+
+  function resetForm() {
+    editingId = null;
+    activePeriod = '';
+    byId('fSys').value = '';
+    byId('fDia').value = '';
+    byId('fPul').value = '';
+    byId('fNote').value = '';
+    byId('fDate').value = fmtDate(Date.now());
+    byId('fTime').value = fmtTime(Date.now());
+    byId('btnSave').textContent = '保存记录';
+    byId('formTitle').textContent = '添加记录';
+    byId('btnCancel').classList.add('hidden');
+    markPeriodUI();
+  }
+
+  function onSave() {
+    var dateStr = byId('fDate').value;
+    var timeStr = byId('fTime').value;
+    var sys = parseInt(byId('fSys').value, 10);
+    var dia = parseInt(byId('fDia').value, 10);
+    var pulRaw = byId('fPul').value.trim();
+    var pul = pulRaw === '' ? 0 : parseInt(pulRaw, 10);
+    var note = byId('fNote').value.trim();
+
+    if (!dateStr) dateStr = fmtDate(Date.now());
+    if (!timeStr) timeStr = fmtTime(Date.now());
+
+    if (!isFinite(sys) || !isFinite(dia)) { showToast('请填写高压和低压'); return; }
+    if (sys < 60 || sys > 260) { showToast('高压应在 60–260 之间'); return; }
+    if (dia < 30 || dia > 200) { showToast('低压应在 30–200 之间'); return; }
+    if (dia >= sys) { showToast('低压应小于高压'); return; }
+    if (pulRaw !== '' && (!isFinite(pul) || pul < 30 || pul > 220)) { showToast('心率应在 30–220 之间'); return; }
+
+    var ts = new Date(dateStr + 'T' + (timeStr.length === 5 ? timeStr : '00:00')).getTime();
+    if (!isFinite(ts)) { showToast('日期或时间无效'); return; }
+    if (ts > Date.now() + 5 * 60000) { showToast('不能记录未来的时间'); return; }
+
+    if (editingId) {
+      var target = null;
+      each(state.records, function (r) { if (r.id === editingId) target = r; });
+      if (target) {
+        target.ts = ts; target.sys = sys; target.dia = dia;
+        target.pul = pul; target.period = activePeriod; target.note = note;
+      }
+    } else {
+      state.records.push({
+        id: uid(), userId: state.activeUserId, ts: ts, sys: sys, dia: dia,
+        pul: pul, period: activePeriod, note: note
+      });
+    }
+
+    var wasEdit = !!editingId;
+    saveState();
+    resetForm();
+    renderAll();
+    showToast(wasEdit ? '已更新' : '已保存');
+    byId('main').scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function editRecord(id) {
+    var r = null;
+    each(state.records, function (x) { if (x.id === id) r = x; });
+    if (!r) return;
+    editingId = r.id;
+    byId('fDate').value = fmtDate(r.ts);
+    byId('fTime').value = fmtTime(r.ts);
+    byId('fSys').value = r.sys;
+    byId('fDia').value = r.dia;
+    byId('fPul').value = r.pul ? r.pul : '';
+    byId('fNote').value = r.note || '';
+    activePeriod = r.period || '';
+    markPeriodUI();
+    byId('btnSave').textContent = '更新记录';
+    byId('formTitle').textContent = '编辑记录';
+    byId('btnCancel').classList.remove('hidden');
+    switchView('record');
+    byId('main').scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function delRecord(id) {
+    openModal({
+      title: '删除这条记录？',
+      html: '<p class="hint" style="margin-top:0">删除后无法恢复。</p>',
+      okText: '删除',
+      onOk: function () {
+        state.records = state.records.filter(function (r) { return r.id !== id; });
+        if (editingId === id) resetForm();
+        saveState();
+        renderAll();
+        showToast('已删除');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 成员操作 ================= */
+  function switchUser(id) {
+    if (state.activeUserId === id) return;
+    state.activeUserId = id;
+    if (editingId) resetForm();
+    saveState();
+    renderAll();
+    byId('main').scrollTo({ top: 0 });
+  }
+
+  function addUser() {
+    showPrompt('添加成员', '', '添加', function (name) {
+      var u = { id: uid(), name: name, createdAt: Date.now() };
+      state.users.push(u);
+      state.activeUserId = u.id;
+      if (editingId) resetForm();
+      saveState();
+      renderAll();
+      showToast('已添加成员：' + name);
+    });
+  }
+
+  function renameUser(id) {
+    var u = null;
+    each(state.users, function (x) { if (x.id === id) u = x; });
+    if (!u) return;
+    showPrompt('修改名称', u.name, '保存', function (name) {
+      u.name = name;
+      saveState();
+      pushRemindersNative();  // 通知里的成员名跟着改
+      renderAll();
+      showToast('已修改');
+    });
+  }
+
+  function removeUser(id) {
+    if (state.users.length <= 1) { showToast('至少保留一位成员'); return; }
+    var u = null;
+    each(state.users, function (x) { if (x.id === id) u = x; });
+    if (!u) return;
+    openModal({
+      title: '删除成员「' + u.name + '」？',
+      html: '<p class="hint" style="margin-top:0">该成员的全部记录和提醒也会一起删除，无法恢复。</p>',
+      okText: '删除',
+      onOk: function () {
+        state.records = state.records.filter(function (r) { return r.userId !== id; });
+        reminders = reminders.filter(function (r) { return r.userId !== id; });
+        if (state.activeUserId === id) state.activeUserId = state.users[0].id;
+        saveState();
+        saveReminders();
+        renderAll();
+        showToast('已删除');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 提醒操作 ================= */
+  function toggleRemind(id) {
+    var r = null;
+    each(reminders, function (x) { if (x.id === id) r = x; });
+    if (!r) return;
+    r.enabled = !r.enabled;
+    saveReminders();
+    renderReminders();
+    updateRemindDot();
+    showToast(r.enabled ? '提醒已开启' : '提醒已关闭');
+  }
+
+  function editRemind(id) {
+    var r = null;
+    each(reminders, function (x) { if (x.id === id) r = x; });
+    if (r) openRemindEditor(r);
+  }
+
+  function delRemind(id) {
+    openModal({
+      title: '删除这条提醒？',
+      html: '<p class="hint" style="margin-top:0">删除后对应闹钟会一并取消。</p>',
+      okText: '删除',
+      onOk: function () {
+        reminders = reminders.filter(function (r) { return r.id !== id; });
+        saveReminders();
+        renderReminders();
+        updateRemindDot();
+        showToast('已删除');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 导入 / 导出 ================= */
+  function exportBackup() {
+    var json = JSON.stringify({
+      app: state,
+      reminders: reminders
+    }, null, 2);
+    if (window.AndroidBP && window.AndroidBP.saveBackup) {
+      try {
+        var name = 'bp-backup-' + fmtDate(Date.now()) + '-' + fmtTime(Date.now()).replace(':', '') + '.json';
+        var path = window.AndroidBP.saveBackup(name, json);
+        if (path) { showToast('已导出：' + path); return; }
+      } catch (e) { /* 忽略，走下面的兜底方式 */ }
+    }
+    openModal({
+      title: '导出备份',
+      html: '<p class="hint" style="margin-top:0">复制下面全部内容，保存到笔记或文件里。</p>'
+        + '<textarea class="modal-textarea" readonly>' + esc(json) + '</textarea>',
+      okText: '好了',
+      hideCancel: true
+    });
+  }
+
+  function applyImportText(t) {
+    t = String(t || '').trim();
+    if (!t) { showToast('备份内容为空'); return false; }
+    var data = null;
+    try { data = JSON.parse(t); } catch (e) { data = null; }
+    var appData = data && data.app ? data.app : data;
+    if (!data || !appData || !Array.isArray(appData.records) || !Array.isArray(appData.users)) {
+      showToast('内容不是有效的备份文件');
+      return false;
+    }
+    // 合并提醒
+    var remArr = Array.isArray(data.reminders) ? data.reminders : [];
+    var remMap = {};
+    each(reminders, function (r) { remMap[r.id] = r; });
+    each(remArr, function (r) {
+      if (r && r.id && r.userId && isFinite(r.hour) && isFinite(r.minute)) {
+        remMap[r.id] = {
+          id: String(r.id), userId: String(r.userId),
+          title: String(r.title || '吃药提醒').slice(0, 30),
+          hour: +r.hour, minute: +r.minute,
+          intervalDays: Math.max(1, Math.min(365, +r.intervalDays || 1)),
+          startDay: +r.startDay || epochDay(Date.now()),
+          enabled: r.enabled !== false
+        };
+      }
+    });
+    reminders = Object.keys(remMap).map(function (k) { return remMap[k]; });
+    var st = normalize(JSON.parse(JSON.stringify(appData)));
+    if (!st) { showToast('备份内容格式有误'); return false; }
+    var userMap = {};
+    each(state.users, function (u) { userMap[u.id] = u; });
+    each(st.users, function (u) {
+      if (userMap[u.id]) { userMap[u.id].name = u.name; }
+      else { state.users.push(u); userMap[u.id] = u; }
+    });
+    var recMap = {};
+    each(state.records, function (r) { recMap[r.id] = r; });
+    each(st.records, function (r) {
+      recMap[r.id] = r;
+    });
+    state.records = state.records.map(function (r) { return recMap[r.id] || r; });
+    each(st.records, function (r) {
+      if (!state.records.some(function (x) { return x.id === r.id; })) state.records.push(r);
+    });
+    saveState();
+    saveReminders();
+    renderAll();
+    showToast('导入完成，共 ' + state.records.length + ' 条记录、' + reminders.length + ' 个提醒');
+    return true;
+  }
+
+  function importBackup() {
+    openModal({
+      title: '导入备份',
+      html: '<p class="hint" style="margin-top:0">推荐用「导入备份（选择文件）」直接选 JSON 文件。也可以在这里粘贴之前导出的 JSON 内容，导入会与现有数据合并，不会删除已有记录。</p>'
+        + '<textarea class="modal-textarea" id="importText" placeholder="在此粘贴 JSON"></textarea>',
+      okText: '导入',
+      onOk: function () {
+        return applyImportText(byId('importText').value);
+      }
+    });
+  }
+
+  function clearCurrentUser() {
+    var u = activeUser();
+    openModal({
+      title: '清空「' + u.name + '」的记录？',
+      html: '<p class="hint" style="margin-top:0">该成员的全部记录将被删除，无法恢复。</p>',
+      okText: '清空',
+      onOk: function () {
+        state.records = state.records.filter(function (r) { return r.userId !== u.id; });
+        if (editingId) resetForm();
+        saveState();
+        renderAll();
+        showToast('已清空');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 视图切换 ================= */
+  function switchView(v) {
+    currentView = v;
+    each(document.querySelectorAll('.view'), function (s) {
+      s.classList.toggle('hidden', s.id !== 'view-' + v);
+    });
+    each(document.querySelectorAll('.tab'), function (t) {
+      t.classList.toggle('active', t.getAttribute('data-view') === v);
+    });
+    byId('main').scrollTop = 0;
+    if (v === 'trend') requestAnimationFrame(drawChart);
+    if (v === 'remind') { remindSeen = true; updateRemindDot(); }
+  }
+
+  /* ================= 事件绑定 ================= */
+  function bindEvents() {
+    byId('btnSave').addEventListener('click', onSave);
+    byId('btnCancel').addEventListener('click', function () { resetForm(); showToast('已取消编辑'); });
+    byId('btnAddUser').addEventListener('click', addUser);
+    byId('btnAddUser2').addEventListener('click', addUser);
+    byId('btnAddRemind').addEventListener('click', function () { openRemindEditor(null); });
+    byId('btnExport').addEventListener('click', exportBackup);
+    byId('btnImport').addEventListener('click', function () { byId('importFile').click(); });
+    byId('btnImportPaste').addEventListener('click', importBackup);
+    byId('importFile').addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      this.value = '';
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () { applyImportText(String(reader.result)); };
+      reader.onerror = function () { showToast('读取文件失败，请重试'); };
+      reader.readAsText(f);
+    });
+    byId('btnClear').addEventListener('click', clearCurrentUser);
+
+    byId('btnAskPerm').addEventListener('click', function () {
+      try {
+        if (window.AndroidBP && window.AndroidBP.requestExactAlarmPermission) {
+          window.AndroidBP.requestExactAlarmPermission();
+        }
+      } catch (e) {}
+    });
+
+    byId('userChips').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.chip') : null;
+      if (!b) return;
+      switchUser(b.getAttribute('data-uid'));
+    });
+
+    byId('periodRow').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.pchip') : null;
+      if (!b) return;
+      var p = b.getAttribute('data-period');
+      activePeriod = (activePeriod === p) ? '' : p;
+      markPeriodUI();
+    });
+
+    byId('list').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-id');
+      if (b.getAttribute('data-act') === 'del') delRecord(id);
+      else editRecord(id);
+    });
+
+    byId('remindList').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-ract]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-rid');
+      var act = b.getAttribute('data-ract');
+      if (act === 'toggle') toggleRemind(id);
+      else if (act === 'edit') editRemind(id);
+      else if (act === 'del') delRemind(id);
+    });
+
+    byId('userList').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-uact]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-uid');
+      var act = b.getAttribute('data-uact');
+      if (act === 'switch') switchUser(id);
+      else if (act === 'rename') renameUser(id);
+      else if (act === 'remove') removeUser(id);
+    });
+
+    byId('rangeRow').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.chip') : null;
+      if (!b) return;
+      chartRange = parseInt(b.getAttribute('data-range'), 10) || 0;
+      renderTrend();
+    });
+
+    each(document.querySelectorAll('.tab'), function (t) {
+      t.addEventListener('click', function () { switchView(t.getAttribute('data-view')); });
+    });
+
+    byId('modalOk').addEventListener('click', function () {
+      var cb = modalCb.ok;
+      if (cb) {
+        var res = cb();
+        if (res === false) return;
+      }
+      closeModal();
+    });
+    byId('modalCancel').addEventListener('click', closeModal);
+    byId('modal').addEventListener('click', function (e) {
+      if (e.target === byId('modal')) closeModal();
+    });
+
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { if (currentView === 'trend') drawChart(); }, 120);
+    });
+
+    // 从通知点进来直接打开提醒页
+    window.__openReminders = function () {
+      switchView('remind');
+    };
+  }
+
+  /* ================= 启动 ================= */
+  function init() {
+    state = loadState();
+    reminders = loadReminders();
+    buildPeriodRow();
+    resetForm();
+    bindEvents();
+    renderAll();
+    pushRemindersNative();
+    if (!storageOK) {
+      showBanner('当前环境无法写入本机存储，记录只在本次打开期间保留。请安装正式版 APK 后再使用。');
+    }
+  }
+
+  init();
 })();
 </script>
 </body>

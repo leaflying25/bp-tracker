@@ -1,102 +1,204 @@
 package com.bp.tracker
 
 import android.annotation.SuppressLint
-import android.app.Activity
+import android.content.ContentValues
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings
-import android.webkit.*
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
+
     private lateinit var webView: WebView
-    private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private val FILE_CHOOSER_REQUEST = 1001
+    private var filePathCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
+    private val fileChooserRequest = 1001
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         webView = WebView(this)
+        webView.setBackgroundColor(0xFFF2F4F8.toInt())
+
         webView.settings.apply {
             javaScriptEnabled = true
+            // 关键：不打开 domStorageEnabled，页面里的 localStorage 就是空的，
+            // 记录看起来"保存成功"，切换页面或重启后全部消失。
             domStorageEnabled = true
+            databaseEnabled = true
             allowFileAccess = true
+            allowContentAccess = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            builtInZoomControls = false
+            displayZoomControls = false
+            setSupportZoom(false)
+            cacheMode = WebSettings.LOAD_DEFAULT
+            textZoom = 100
         }
+
         webView.webViewClient = WebViewClient()
+        // 没有 WebChromeClient 时，JS 的 alert/confirm 会被静默丢弃
         webView.webChromeClient = object : WebChromeClient() {
-            // 让网页里的 <input type="file"> 能弹出系统文件选择器（导入 JSON 用）
+            // 让页面里的 <input type="file"> 能弹出系统文件选择器（导入 JSON 备份用）
             override fun onShowFileChooser(
-                webView: WebView?,
-                callback: ValueCallback<Array<Uri>>,
+                view: WebView?,
+                callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
                 params: FileChooserParams
             ): Boolean {
-                if (filePathCallback != null) filePathCallback!!.onReceiveValue(null)
+                if (filePathCallback != null) filePathCallback?.onReceiveValue(null)
                 filePathCallback = callback
-                try {
-                    val intent = params.createIntent()
-                    intent.addCategory(Intent.CATEGORY_OPENABLE)
-                    intent.type = "*/*"
-                    startActivityForResult(intent, FILE_CHOOSER_REQUEST)
+                return try {
+                    val intent = params.createIntent().apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    startActivityForResult(intent, fileChooserRequest)
+                    true
                 } catch (e: Exception) {
                     filePathCallback = null
-                    Toast.makeText(this@MainActivity, "未找到文件管理器", Toast.LENGTH_SHORT).show()
-                    return false
+                    Toast.makeText(this@MainActivity, "未找到可用的文件管理器", Toast.LENGTH_SHORT).show()
+                    false
                 }
-                return true
-            }
-
-            override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean {
-                android.app.AlertDialog.Builder(this@MainActivity)
-                    .setMessage(message).setPositiveButton("确定") { _, _ -> result?.confirm() }
-                    .setOnCancelListener { result?.cancel() }.show()
-                return true
             }
         }
-        webView.addJavascriptInterface(Bridge(), "Native")
-        webView.loadUrl("file:///android_asset/index.html")
+        webView.addJavascriptInterface(Bridge(), "AndroidBP")
+
         setContentView(webView)
+
+        val restored = savedInstanceState != null && webView.restoreState(savedInstanceState) != null
+        if (!restored) {
+            webView.loadUrl("file:///android_asset/index.html")
+            // 从通知点进来时，直接跳到提醒设置
+            if (intent.getBooleanExtra("openReminders", false)) {
+                webView.evaluateJavascript("window.__openReminders && window.__openReminders()", null)
+            }
+        }
+        // 无论哪种进入方式，都确保通知渠道存在、闹钟对齐
+        ReminderStore.ensureChannel(this)
+        ReminderStore.scheduleAll(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("openReminders", false)) {
+            webView.evaluateJavascript("window.__openReminders && window.__openReminders()", null)
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == FILE_CHOOSER_REQUEST) {
+        if (requestCode == fileChooserRequest) {
             val uris = WebChromeClient.FileChooserParams.parseResult(resultCode, data)
             filePathCallback?.onReceiveValue(uris ?: arrayOf())
             filePathCallback = null
         }
     }
 
-    override fun onBackPressed() {
-        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        webView.saveState(outState)
     }
 
-    // 请求 Android 14+ 精确闹钟权限（提醒功能）
-    fun requestExactAlarm() {
-        if (Build.VERSION.SDK_INT >= 31 &&
-            !ReminderStore.canScheduleExactAlarms(this)) {
-            try {
-                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                    Uri.parse("package:$packageName")))
-            } catch (e: Exception) { }
-        }
-    }
-
+    /** 给页面提供的原生能力，JS 里通过 window.AndroidBP 调用 */
     inner class Bridge {
-        @android.webkit.JavascriptInterface
-        fun requestExactAlarmPermission() { requestExactAlarm() }
 
-        @android.webkit.JavascriptInterface
-        fun reminderStatus(): String = ReminderStore.statusJson(this@MainActivity)
-
-        @android.webkit.JavascriptInterface
-        fun syncReminders(json: String) {
+        @JavascriptInterface
+        fun toast(message: String) {
             runOnUiThread {
-                val ok = ReminderStore.sync(this@MainActivity, json)
-                Toast.makeText(this@MainActivity, if (ok) "提醒已更新" else "提醒设置失败", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
             }
         }
+
+        /** JS 每次改动提醒后调用：原生保存全部提醒并重新排闹钟 */
+        @JavascriptInterface
+        fun syncReminders(json: String) {
+            val list = ReminderStore.fromJson(json)
+            ReminderStore.saveAll(applicationContext, list)
+            ReminderStore.ensureChannel(applicationContext)
+            ReminderStore.scheduleAll(applicationContext)
+        }
+
+        /** 打开系统的"闹钟和提醒"权限页（Android 14 起精确闹钟需要用户授权一次） */
+        @JavascriptInterface
+        fun requestExactAlarmPermission() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val am = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
+                if (!am.canScheduleExactAlarms()) {
+                    runOnUiThread {
+                        try {
+                            startActivity(
+                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                    .setData(android.net.Uri.parse("package:$packageName"))
+                            )
+                        } catch (e: Exception) {
+                            Toast.makeText(this@MainActivity, "请在系统设置里允许\"闹钟和提醒\"", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+
+        /** 提醒功能是否可用 + 当前是否有精确闹钟权限，返回 "1"/"0","exact"/"inexact" */
+        @JavascriptInterface
+        fun reminderStatus(): String {
+            val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()
+            } else true
+            return "1," + (if (canExact) "exact" else "inexact")
+        }
+
+        /** 把 JSON 备份写到「下载/BpTracker/」，返回给用户看的位置说明，失败返回空串 */
+        @JavascriptInterface
+        fun saveBackup(name: String, content: String): String {
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, name)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                        put(
+                            MediaStore.Downloads.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS + "/BpTracker"
+                        )
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    if (uri == null) {
+                        saveToAppDir(name, content)
+                    } else {
+                        contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(content.toByteArray(Charsets.UTF_8))
+                            out.flush()
+                        }
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        contentResolver.update(uri, values, null, null)
+                        "下载/BpTracker/$name"
+                    }
+                } else {
+                    saveToAppDir(name, content)
+                }
+            } catch (e: Exception) {
+                ""
+            }
+        }
+    }
+
+    private fun saveToAppDir(name: String, content: String): String {
+        val dir = getExternalFilesDir("backup") ?: filesDir
+        if (!dir.exists()) dir.mkdirs()
+        val file = File(dir, name)
+        file.writeText(content, Charsets.UTF_8)
+        return file.absolutePath
     }
 }
