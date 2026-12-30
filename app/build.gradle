@@ -9,8 +9,17 @@ android {
         applicationId "com.bp.tracker"
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName "2.3.3"
+        versionCode 4
+        versionName "2.4.0"
+    }
+    // 固定签名：每次 CI 构建用同一把钥匙，升级时直接覆盖安装，无需卸载旧版
+    signingConfigs {
+        debug {
+            storeFile file('bp-tracker.keystore')
+            storePassword 'bptracker2026'
+            keyAlias 'bpkey'
+            keyPassword 'bptracker2026'
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
