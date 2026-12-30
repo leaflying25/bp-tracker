@@ -2,10 +2,12 @@ package com.bp.tracker
 
 import android.annotation.SuppressLint
 import android.content.ContentValues
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -53,6 +55,20 @@ class MainActivity : AppCompatActivity() {
         val restored = savedInstanceState != null && webView.restoreState(savedInstanceState) != null
         if (!restored) {
             webView.loadUrl("file:///android_asset/index.html")
+            // 从通知点进来时，直接跳到提醒设置
+            if (intent.getBooleanExtra("openReminders", false)) {
+                webView.evaluateJavascript("window.__openReminders && window.__openReminders()", null)
+            }
+        }
+        // 无论哪种进入方式，都确保通知渠道存在、闹钟对齐
+        ReminderStore.ensureChannel(this)
+        ReminderStore.scheduleAll(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("openReminders", false)) {
+            webView.evaluateJavascript("window.__openReminders && window.__openReminders()", null)
         }
     }
 
@@ -69,6 +85,44 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
             }
+        }
+
+        /** JS 每次改动提醒后调用：原生保存全部提醒并重新排闹钟 */
+        @JavascriptInterface
+        fun syncReminders(json: String) {
+            val list = ReminderStore.fromJson(json)
+            ReminderStore.saveAll(applicationContext, list)
+            ReminderStore.ensureChannel(applicationContext)
+            ReminderStore.scheduleAll(applicationContext)
+        }
+
+        /** 打开系统的"闹钟和提醒"权限页（Android 14 起精确闹钟需要用户授权一次） */
+        @JavascriptInterface
+        fun requestExactAlarmPermission() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val am = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
+                if (!am.canScheduleExactAlarms()) {
+                    runOnUiThread {
+                        try {
+                            startActivity(
+                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                    .setData(android.net.Uri.parse("package:$packageName"))
+                            )
+                        } catch (e: Exception) {
+                            Toast.makeText(this@MainActivity, "请在系统设置里允许\"闹钟和提醒\"", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+
+        /** 提醒功能是否可用 + 当前是否有精确闹钟权限，返回 "1"/"0","exact"/"inexact" */
+        @JavascriptInterface
+        fun reminderStatus(): String {
+            val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()
+            } else true
+            return "1," + (if (canExact) "exact" else "inexact")
         }
 
         /** 把 JSON 备份写到「下载/BpTracker/」，返回给用户看的位置说明，失败返回空串 */

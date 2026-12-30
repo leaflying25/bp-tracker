@@ -75,8 +75,6 @@ h1{font-size:17px;margin:0;font-weight:600}
 /* 表单 */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .span2{grid-column:1 / -1}
-/* 超窄屏（<345dp）改为单列，避免原生日期控件被挤压截断 */
-@media (max-width:345px){ .grid2{grid-template-columns:1fr} }
 .field{display:block;min-width:0}
 .field>span{display:block;font-size:12px;color:var(--muted);margin:0 0 5px 3px}
 input[type=date],input[type=time],input[type=number],input[type=text]{
@@ -149,20 +147,33 @@ input::placeholder{color:var(--muted);opacity:.75}
 .gs span{display:block;font-size:11px;color:var(--muted)}
 .gs b{font-size:16.5px;font-variant-numeric:tabular-nums}
 
-/* 成员行 */
+/* 成员行 / 提醒行 */
 .urow{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .urow:first-child{border-top:none;padding-top:0}
 .uinfo{flex:1;min-width:0}
 .uinfo b{font-size:15px}
-.uact{display:flex;gap:6px;flex:none}
+.uact{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
 .uact button{font-size:12px;color:var(--muted);padding:5px 9px;border-radius:8px;background:var(--bg);white-space:nowrap}
 .uact button[data-uact=remove]{color:var(--hi)}
+
+/* 提醒 */
+.switch{position:relative;width:44px;height:26px;border-radius:999px;background:var(--line);flex:none;transition:background .15s}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.switch.on{background:var(--ok)}
+.switch.on::after{transform:translateX(18px)}
+.rem-time{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.rem-next{font-size:12px;color:var(--muted);margin-top:2px}
+.rem-badge{display:inline-block;font-size:10.5px;color:var(--muted);background:var(--bg);border-radius:6px;padding:1px 5px;margin-left:5px}
+.permission-tip{background:var(--warn-bg);color:var(--warn);font-size:12.5px;padding:9px 11px;border-radius:10px;line-height:1.5}
+.permission-tip b{font-weight:600}
 
 /* 底部导航 */
 .tabbar{flex:none;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tab{flex:1;padding:8px 0 9px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:11px}
 .tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tab.active{color:var(--primary)}
+.tab .dot{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--hi);margin-left:22px;margin-top:-2px}
+.tab{position:relative}
 
 /* 弹窗 / toast */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:22px;z-index:100}
@@ -260,6 +271,27 @@ input::placeholder{color:var(--muted);opacity:.75}
     </div>
   </section>
 
+  <!-- ============ 提醒 ============ -->
+  <section class="view hidden" id="view-remind">
+    <div class="card">
+      <div class="card-title"><span>吃药提醒</span><button class="link" id="btnAddRemind">＋ 添加提醒</button></div>
+      <div id="remindList"></div>
+      <div class="permission-tip hidden" id="permTip" style="margin-top:10px">
+        提醒还没生效：需要允许<b>"闹钟和提醒"</b>权限。点下面的按钮去系统设置开启，返回后自动生效。
+      </div>
+      <button class="btn-ghost hidden" id="btnAskPerm" style="margin-top:10px">去开启"闹钟和提醒"权限</button>
+      <p class="hint" id="remindHint">提醒用系统通知弹出，声音和震动跟随你手机的通知设置；在系统设置 → 应用 → 血压记录 → 通知 里可调整。手机重启后会自动恢复提醒。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>说明</span></div>
+      <p class="hint" style="margin-top:0">
+        可以为不同成员分别设提醒；支持每天或每隔几天，一天可以设多个时间点。
+        修改提醒后立即生效，删除提醒后对应闹钟会一并取消。
+      </p>
+    </div>
+  </section>
+
   <!-- ============ 我的 ============ -->
   <section class="view hidden" id="view-me">
     <div class="card">
@@ -282,8 +314,8 @@ input::placeholder{color:var(--muted);opacity:.75}
         分级参考《中国高血压防治指南》：正常 &lt;120/80；正常高值 120–139/80–89；
         1 级 140–159/90–99；2 级 160–179/100–109；3 级 ≥180/≥110（高压、低压任一达到即按高级别计）；偏低 &lt;90/60。
       </p>
-      <p class="hint">本应用仅用于日常自我记录，不能替代医生的诊断与治疗建议。血压持续偏高或身体不适请及时就医。</p>
-      <p class="hint">版本 2.0 · 数据仅存本机</p>
+      <p class="hint">本应用仅用于日常自我记录与按时提醒，不能替代医生的诊断与治疗建议。血压持续偏高或身体不适请及时就医。</p>
+      <p class="hint">版本 2.1 · 数据仅存本机</p>
     </div>
   </section>
 </div>
@@ -294,6 +326,9 @@ input::placeholder{color:var(--muted);opacity:.75}
   </button>
   <button class="tab" data-view="trend">
     <svg viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg><em>趋势</em>
+  </button>
+  <button class="tab" data-view="remind">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 10v3.2l2.2 1.8M9 3.5 5.8 6M15 3.5 18.2 6"/></svg><em>提醒</em><i class="dot hidden" id="remindDot"></i>
   </button>
   <button class="tab" data-view="me">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><em>我的</em>
@@ -319,6 +354,7 @@ input::placeholder{color:var(--muted);opacity:.75}
 
   /* ================= 常量 / 工具 ================= */
   var LS_KEY = 'bpTracker.v2';
+  var LS_REM = 'bpTracker.reminders';
   var LEGACY_KEY = 'bp';
   var PERIODS = ['晨起', '上午', '中午', '下午', '晚间', '睡前'];
 
@@ -335,6 +371,7 @@ input::placeholder{color:var(--muted);opacity:.75}
   }
   function each(list, fn) { for (var i = 0; i < list.length; i++) fn(list[i], i); }
   function sum(arr, key) { var s = 0; for (var i = 0; i < arr.length; i++) s += arr[i][key]; return s; }
+  function epochDay(ts) { return Math.floor(ts / 86400000); }
 
   /* ================= 存储 ================= */
   var storageOK = true;
@@ -347,10 +384,13 @@ input::placeholder{color:var(--muted);opacity:.75}
   })();
 
   var state = null;
+  var reminders = [];          // 提醒全列表（含所有成员）
   var editingId = null;
+  var editingRemindId = null;
   var activePeriod = '';
   var chartRange = 7;
   var currentView = 'record';
+  var remindSeen = false;      // 是否看过提醒页（控制红点）
 
   function defaultState() {
     var u = { id: uid(), name: '我', createdAt: Date.now() };
@@ -419,10 +459,77 @@ input::placeholder{color:var(--muted);opacity:.75}
     }
   }
 
-  function showBanner(msg) {
-    var b = byId('banner');
-    b.textContent = msg;
-    b.classList.remove('hidden');
+  /* ================= 提醒：数据 ================= */
+  function loadReminders() {
+    var raw = null;
+    try { raw = localStorage.getItem(LS_REM); } catch (e) { raw = null; }
+    if (!raw) return [];
+    var arr = null;
+    try { arr = JSON.parse(raw); } catch (e) { arr = null; }
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (r) {
+      return r && r.id && r.userId && isFinite(r.hour) && isFinite(r.minute);
+    }).map(function (r) {
+      return {
+        id: String(r.id), userId: String(r.userId),
+        title: String(r.title || '吃药提醒').slice(0, 30),
+        hour: r.hour, minute: r.minute,
+        intervalDays: Math.max(1, Math.min(365, +r.intervalDays || 1)),
+        startDay: +r.startDay || epochDay(Date.now()),
+        enabled: r.enabled !== false
+      };
+    });
+  }
+  function saveReminders() {
+    try { localStorage.setItem(LS_REM, JSON.stringify(reminders)); } catch (e) {}
+    pushRemindersNative();
+  }
+
+  // 提醒通知里要显示成员名，这里带上当前所有成员的映射
+  function nativeReminderList() {
+    var userMap = {};
+    each(state.users, function (u) { userMap[u.id] = u.name; });
+    return reminders.map(function (r) {
+      return {
+        id: r.id,
+        title: r.title,
+        hour: r.hour, minute: r.minute,
+        intervalDays: r.intervalDays,
+        startDay: r.startDay,
+        userLabel: userMap[r.userId] || '',
+        enabled: r.enabled
+      };
+    });
+  }
+
+  function pushRemindersNative() {
+    try {
+      if (window.AndroidBP && window.AndroidBP.syncReminders) {
+        window.AndroidBP.syncReminders(JSON.stringify(nativeReminderList()));
+      }
+    } catch (e) {}
+  }
+
+  function nextTriggerTs(r) {
+    var now = new Date();
+    var today = epochDay(now.getTime());
+    var day = today;
+    if (((day - r.startDay) % r.intervalDays) !== 0) {
+      var offset = r.intervalDays - ((day - r.startDay) % r.intervalDays);
+      if (offset < 0) offset += r.intervalDays;
+      day += offset;
+    }
+    for (var guard = 0; guard < 400; guard++) {
+      var t = new Date(day * 86400000);
+      t.setHours(r.hour, r.minute, 0, 0);
+      if (t.getTime() > now.getTime() + 1000) return t.getTime();
+      day += r.intervalDays;
+    }
+    return null;
+  }
+
+  function remindIntervalText(r) {
+    return r.intervalDays === 1 ? '每天' : '每 ' + r.intervalDays + ' 天';
   }
 
   /* ================= 提示 / 弹窗 ================= */
@@ -552,7 +659,7 @@ input::placeholder{color:var(--muted);opacity:.75}
     var box = byId('list');
     byId('listCount').textContent = recs.length ? recs.length + ' 条' : '';
     if (!recs.length) {
-      box.innerHTML = '<div class="empty">还没有记录<span>填写高压和低压后点“保存记录”</span></div>';
+      box.innerHTML = '<div class="empty">还没有记录<span>填写高压和低压后点"保存记录"</span></div>';
       return;
     }
     var groups = [], map = {};
@@ -791,6 +898,123 @@ input::placeholder{color:var(--muted);opacity:.75}
     });
   }
 
+  /* ================= 渲染：提醒 ================= */
+  var hasNative = false;
+  var alarmExact = true;
+  (function () {
+    try {
+      if (window.AndroidBP && window.AndroidBP.reminderStatus) {
+        var s = String(window.AndroidBP.reminderStatus() || '');
+        hasNative = s.charAt(0) === '1';
+        alarmExact = s.indexOf('exact') >= 0;
+      }
+    } catch (e) {}
+  })();
+
+  function renderReminders() {
+    var box = byId('remindList');
+    var mine = reminders.slice().sort(function (a, b) {
+      return (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute);
+    });
+    if (!mine.length) {
+      box.innerHTML = '<div class="empty">还没有提醒<span>点右上角"＋ 添加提醒"</span></div>';
+    } else {
+      var userMap = {};
+      each(state.users, function (u) { userMap[u.id] = u.name; });
+      var html = '';
+      each(mine, function (r) {
+        var next = r.enabled ? nextTriggerTs(r) : null;
+        var nextText = r.enabled
+          ? (next ? '下次：' + fmtDate(next) + ' ' + fmtTime(next) + '（周' + weekName(next) + '）' : '下次时间待定')
+          : '已关闭';
+        var who = userMap[r.userId] ? '<span class="rem-badge">' + esc(userMap[r.userId]) + '</span>' : '';
+        html += '<div class="urow">'
+          + '<div class="uinfo">'
+          + '<span class="rem-time">' + pad(r.hour) + ':' + pad(r.minute) + '</span>'
+          + '<span class="rem-badge">' + remindIntervalText(r) + '</span>'
+          + '<span class="rem-badge">' + esc(r.title) + '</span>'
+          + who
+          + '<div class="rem-next">' + nextText + '</div>'
+          + '</div>'
+          + '<div class="uact">'
+          + '<button data-ract="toggle" data-rid="' + r.id + '">' + (r.enabled ? '关闭' : '开启') + '</button>'
+          + '<button data-ract="edit" data-rid="' + r.id + '">编辑</button>'
+          + '<button data-ract="del" data-rid="' + r.id + '" style="color:var(--hi)">删除</button>'
+          + '</div>'
+          + '</div>'
+          // 开关放在第二行说明下方，避免太挤；这里用 uact 三按钮足够直观
+          + '';
+      });
+      box.innerHTML = html;
+    }
+    var needPerm = hasNative && !alarmExact;
+    byId('permTip').classList.toggle('hidden', !needPerm);
+    byId('btnAskPerm').classList.toggle('hidden', !needPerm);
+  }
+
+  function updateRemindDot() {
+    var nexts = [];
+    each(reminders, function (r) {
+      if (!r.enabled) return;
+      var t = nextTriggerTs(r);
+      if (t) nexts.push(t);
+    });
+    nexts.sort(function (a, b) { return a - b; });
+    var soon = nexts.length && (nexts[0] - Date.now()) < 12 * 3600000;
+    byId('remindDot').classList.toggle('hidden', !(soon && !remindSeen && currentView !== 'remind'));
+  }
+
+  function openRemindEditor(existing) {
+    var isEdit = !!existing;
+    var html =
+      '<div class="grid2">'
+      + '<label class="field"><span>提醒时间</span><input id="rTime" type="time" value="' + (isEdit ? pad(existing.hour) + ':' + pad(existing.minute) : '08:00') + '"></label>'
+      + '<label class="field"><span>隔几天一次（1 = 每天）</span><input id="rInterval" type="number" inputmode="numeric" min="1" max="365" value="' + (isEdit ? existing.intervalDays : 1) + '"></label>'
+      + '<label class="field span2"><span>提醒名称</span><input id="rTitle" type="text" maxlength="20" value="' + esc(isEdit ? existing.title : '吃药提醒') + '" placeholder="如：降压药"></label>'
+      + '<label class="field span2"><span>提醒对象</span><select id="rUser" class="modal-input" style="width:100%">'
+      + (function () {
+          var s = '';
+          each(state.users, function (u) {
+            var sel = isEdit ? (existing.userId === u.id) : (u.id === state.activeUserId);
+            s += '<option value="' + u.id + '"' + (sel ? ' selected' : '') + '>' + esc(u.name) + '</option>';
+          });
+          return s;
+        })()
+      + '</select></label>'
+      + '</div>';
+    openModal({
+      title: isEdit ? '编辑提醒' : '添加提醒',
+      html: html,
+      okText: isEdit ? '保存' : '添加',
+      onOk: function () {
+        var t = byId('rTime').value.split(':');
+        var hour = parseInt(t[0], 10), minute = parseInt(t[1], 10);
+        if (!isFinite(hour) || !isFinite(minute)) { showToast('请选择提醒时间'); return false; }
+        var interval = parseInt(byId('rInterval').value, 10) || 1;
+        if (interval < 1 || interval > 365) { showToast('间隔天数应为 1–365'); return false; }
+        var title = byId('rTitle').value.trim() || '吃药提醒';
+        var userId = byId('rUser').value;
+        if (isEdit) {
+          existing.hour = hour; existing.minute = minute;
+          existing.intervalDays = interval; existing.title = title;
+          existing.userId = userId;
+        } else {
+          reminders.push({
+            id: uid(), userId: userId, title: title,
+            hour: hour, minute: minute,
+            intervalDays: interval, startDay: epochDay(Date.now()),
+            enabled: true
+          });
+        }
+        saveReminders();
+        renderReminders();
+        updateRemindDot();
+        showToast(isEdit ? '提醒已更新' : '提醒已添加');
+        return true;
+      }
+    });
+  }
+
   /* ================= 渲染：成员管理 ================= */
   function renderUsers() {
     var counts = {};
@@ -798,10 +1022,11 @@ input::placeholder{color:var(--muted);opacity:.75}
     var html = '';
     each(state.users, function (u) {
       var active = u.id === state.activeUserId;
+      var remCnt = reminders.filter(function (r) { return r.userId === u.id && r.enabled; }).length;
       html += '<div class="urow">'
         + '<div class="uinfo"><b>' + esc(u.name) + '</b>'
         + (active ? ' <span class="tag ok">当前</span>' : '')
-        + '<div class="rec-sub">' + (counts[u.id] || 0) + ' 条记录</div></div>'
+        + '<div class="rec-sub">' + (counts[u.id] || 0) + ' 条记录 · ' + remCnt + ' 个提醒</div></div>'
         + '<div class="uact">'
         + (active ? '' : '<button data-uact="switch" data-uid="' + u.id + '">切换</button>')
         + '<button data-uact="rename" data-uid="' + u.id + '">改名</button>'
@@ -818,6 +1043,8 @@ input::placeholder{color:var(--muted);opacity:.75}
     renderList();
     renderUsers();
     renderTrend();
+    renderReminders();
+    updateRemindDot();
   }
 
   /* ================= 表单 ================= */
@@ -960,6 +1187,7 @@ input::placeholder{color:var(--muted);opacity:.75}
     showPrompt('修改名称', u.name, '保存', function (name) {
       u.name = name;
       saveState();
+      pushRemindersNative();  // 通知里的成员名跟着改
       renderAll();
       showToast('已修改');
     });
@@ -972,14 +1200,49 @@ input::placeholder{color:var(--muted);opacity:.75}
     if (!u) return;
     openModal({
       title: '删除成员「' + u.name + '」？',
-      html: '<p class="hint" style="margin-top:0">该成员的全部记录也会一起删除，无法恢复。</p>',
+      html: '<p class="hint" style="margin-top:0">该成员的全部记录和提醒也会一起删除，无法恢复。</p>',
       okText: '删除',
       onOk: function () {
         state.records = state.records.filter(function (r) { return r.userId !== id; });
-        state.users = state.users.filter(function (x) { return x.id !== id; });
+        reminders = reminders.filter(function (r) { return r.userId !== id; });
         if (state.activeUserId === id) state.activeUserId = state.users[0].id;
         saveState();
+        saveReminders();
         renderAll();
+        showToast('已删除');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 提醒操作 ================= */
+  function toggleRemind(id) {
+    var r = null;
+    each(reminders, function (x) { if (x.id === id) r = x; });
+    if (!r) return;
+    r.enabled = !r.enabled;
+    saveReminders();
+    renderReminders();
+    updateRemindDot();
+    showToast(r.enabled ? '提醒已开启' : '提醒已关闭');
+  }
+
+  function editRemind(id) {
+    var r = null;
+    each(reminders, function (x) { if (x.id === id) r = x; });
+    if (r) openRemindEditor(r);
+  }
+
+  function delRemind(id) {
+    openModal({
+      title: '删除这条提醒？',
+      html: '<p class="hint" style="margin-top:0">删除后对应闹钟会一并取消。</p>',
+      okText: '删除',
+      onOk: function () {
+        reminders = reminders.filter(function (r) { return r.id !== id; });
+        saveReminders();
+        renderReminders();
+        updateRemindDot();
         showToast('已删除');
         return true;
       }
@@ -988,7 +1251,10 @@ input::placeholder{color:var(--muted);opacity:.75}
 
   /* ================= 导入 / 导出 ================= */
   function exportBackup() {
-    var json = JSON.stringify(state, null, 2);
+    var json = JSON.stringify({
+      app: state,
+      reminders: reminders
+    }, null, 2);
     if (window.AndroidBP && window.AndroidBP.saveBackup) {
       try {
         var name = 'bp-backup-' + fmtDate(Date.now()) + '-' + fmtTime(Date.now()).replace(':', '') + '.json';
@@ -1005,28 +1271,6 @@ input::placeholder{color:var(--muted);opacity:.75}
     });
   }
 
-  function mergeState(data) {
-    var st = normalize(JSON.parse(JSON.stringify(data)));
-    if (!st) return false;
-    var userMap = {};
-    each(state.users, function (u) { userMap[u.id] = u; });
-    each(st.users, function (u) {
-      if (userMap[u.id]) { userMap[u.id].name = u.name; }
-      else { state.users.push(u); userMap[u.id] = u; }
-    });
-    var recMap = {};
-    each(state.records, function (r) { recMap[r.id] = r; });
-    each(st.records, function (r) {
-      if (recMap[r.id]) { recMap[r.id] = r; } else { state.records.push(r); recMap[r.id] = r; }
-    });
-    // 覆盖写回原有位置（保持 id 唯一）
-    state.records = state.records.filter(function (r, i, arr) {
-      return arr.indexOf(r) === i;
-    }).map(function (r) { return recMap[r.id] || r; });
-    saveState();
-    return true;
-  }
-
   function importBackup() {
     openModal({
       title: '导入备份',
@@ -1038,13 +1282,49 @@ input::placeholder{color:var(--muted);opacity:.75}
         if (!t) { showToast('请先粘贴备份内容'); return false; }
         var data = null;
         try { data = JSON.parse(t); } catch (e) { data = null; }
-        if (!data || !Array.isArray(data.records) || !Array.isArray(data.users)) {
+        var appData = data && data.app ? data.app : data;
+        if (!data || !appData || !Array.isArray(appData.records) || !Array.isArray(appData.users)) {
           showToast('内容不是有效的备份文件');
           return false;
         }
-        if (!mergeState(data)) { showToast('备份内容格式有误'); return false; }
+        // 合并提醒
+        var remArr = Array.isArray(data.reminders) ? data.reminders : [];
+        var remMap = {};
+        each(reminders, function (r) { remMap[r.id] = r; });
+        each(remArr, function (r) {
+          if (r && r.id && r.userId && isFinite(r.hour) && isFinite(r.minute)) {
+            remMap[r.id] = {
+              id: String(r.id), userId: String(r.userId),
+              title: String(r.title || '吃药提醒').slice(0, 30),
+              hour: +r.hour, minute: +r.minute,
+              intervalDays: Math.max(1, Math.min(365, +r.intervalDays || 1)),
+              startDay: +r.startDay || epochDay(Date.now()),
+              enabled: r.enabled !== false
+            };
+          }
+        });
+        reminders = Object.keys(remMap).map(function (k) { return remMap[k]; });
+        var st = normalize(JSON.parse(JSON.stringify(appData)));
+        if (!st) { showToast('备份内容格式有误'); return false; }
+        var userMap = {};
+        each(state.users, function (u) { userMap[u.id] = u; });
+        each(st.users, function (u) {
+          if (userMap[u.id]) { userMap[u.id].name = u.name; }
+          else { state.users.push(u); userMap[u.id] = u; }
+        });
+        var recMap = {};
+        each(state.records, function (r) { recMap[r.id] = r; });
+        each(st.records, function (r) {
+          recMap[r.id] = r;
+        });
+        state.records = state.records.map(function (r) { return recMap[r.id] || r; });
+        each(st.records, function (r) {
+          if (!state.records.some(function (x) { return x.id === r.id; })) state.records.push(r);
+        });
+        saveState();
+        saveReminders();
         renderAll();
-        showToast('导入完成，共 ' + state.records.length + ' 条记录');
+        showToast('导入完成，共 ' + state.records.length + ' 条记录、' + reminders.length + ' 个提醒');
         return true;
       }
     });
@@ -1078,6 +1358,7 @@ input::placeholder{color:var(--muted);opacity:.75}
     });
     byId('main').scrollTop = 0;
     if (v === 'trend') requestAnimationFrame(drawChart);
+    if (v === 'remind') { remindSeen = true; updateRemindDot(); }
   }
 
   /* ================= 事件绑定 ================= */
@@ -1086,9 +1367,18 @@ input::placeholder{color:var(--muted);opacity:.75}
     byId('btnCancel').addEventListener('click', function () { resetForm(); showToast('已取消编辑'); });
     byId('btnAddUser').addEventListener('click', addUser);
     byId('btnAddUser2').addEventListener('click', addUser);
+    byId('btnAddRemind').addEventListener('click', function () { openRemindEditor(null); });
     byId('btnExport').addEventListener('click', exportBackup);
     byId('btnImport').addEventListener('click', importBackup);
     byId('btnClear').addEventListener('click', clearCurrentUser);
+
+    byId('btnAskPerm').addEventListener('click', function () {
+      try {
+        if (window.AndroidBP && window.AndroidBP.requestExactAlarmPermission) {
+          window.AndroidBP.requestExactAlarmPermission();
+        }
+      } catch (e) {}
+    });
 
     byId('userChips').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.chip') : null;
@@ -1110,6 +1400,16 @@ input::placeholder{color:var(--muted);opacity:.75}
       var id = b.getAttribute('data-id');
       if (b.getAttribute('data-act') === 'del') delRecord(id);
       else editRecord(id);
+    });
+
+    byId('remindList').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-ract]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-rid');
+      var act = b.getAttribute('data-ract');
+      if (act === 'toggle') toggleRemind(id);
+      else if (act === 'edit') editRemind(id);
+      else if (act === 'del') delRemind(id);
     });
 
     byId('userList').addEventListener('click', function (e) {
@@ -1151,15 +1451,22 @@ input::placeholder{color:var(--muted);opacity:.75}
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () { if (currentView === 'trend') drawChart(); }, 120);
     });
+
+    // 从通知点进来直接打开提醒页
+    window.__openReminders = function () {
+      switchView('remind');
+    };
   }
 
   /* ================= 启动 ================= */
   function init() {
     state = loadState();
+    reminders = loadReminders();
     buildPeriodRow();
     resetForm();
     bindEvents();
     renderAll();
+    pushRemindersNative();
     if (!storageOK) {
       showBanner('当前环境无法写入本机存储，记录只在本次打开期间保留。请安装正式版 APK 后再使用。');
     }
