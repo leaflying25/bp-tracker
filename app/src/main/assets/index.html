@@ -1,66 +1,262 @@
 <!DOCTYPE html>
 <html lang="zh">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>血压记录</title>
 <style>
-  body { font-family: sans-serif; margin: 0; padding: 16px; background: #f5f6fa; }
-  h1 { font-size: 20px; }
-  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-  input, button { font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
-  input { width: 100%; margin: 6px 0; }
-  button { width: 100%; background: #2f6fed; color: #fff; border: none; cursor: pointer; }
-  .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
-  .del { color: #e74c3c; background: none; border: none; width: auto; font-size: 14px; }
-  .tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; }
-  .ok { background: #e8f7ee; color: #1e9e5a; }
-  .hi { background: #fdecea; color: #d64545; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, "PingFang SC", sans-serif; background: #f2f5f9; color: #222; padding: 12px; max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 20px; margin-bottom: 10px; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  label { font-size: 13px; color: #666; display: block; margin: 8px 0 3px; }
+  input, select, textarea { width: 100%; padding: 9px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+  .row { display: flex; gap: 8px; }
+  button { border: none; border-radius: 8px; padding: 10px 14px; font-size: 15px; cursor: pointer; background: #2f6fed; color: #fff; }
+  button.gray { background: #e3e7ee; color: #333; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 7px 5px; border-bottom: 1px solid #eee; text-align: left; }
+  .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; color: #fff; white-space: nowrap; }
+  canvas { width: 100%; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .del { color: #e0503c; cursor: pointer; font-size: 13px; }
 </style>
 </head>
 <body>
-<h1>📋 血压记录</h1>
+<h1>🩺 血压记录</h1>
+
 <div class="card">
-  <input id="date" type="date">
-  <input id="sys" type="number" inputmode="numeric" placeholder="收缩压（高压）">
-  <input id="dia" type="number" inputmode="numeric" placeholder="舒张压（低压）">
-  <input id="pul" type="number" inputmode="numeric" placeholder="心率">
-  <button onclick="addRecord()">保存记录</button>
+  <div class="toolbar">
+    <select id="personSel" style="flex:1"></select>
+    <button class="gray" onclick="addPerson()">＋新增</button>
+    <button class="gray" onclick="delPerson()">删除</button>
+  </div>
 </div>
-<div class="card" id="list"></div>
+
+<div class="card">
+  <b>添加记录</b>
+  <label>测量时间</label>
+  <input type="datetime-local" id="fTime">
+  <div class="row">
+    <div style="flex:1"><label>收缩压（高压）mmHg</label><input type="number" id="fSys" inputmode="numeric"></div>
+    <div style="flex:1"><label>舒张压（低压）mmHg</label><input type="number" id="fDia" inputmode="numeric"></div>
+    <div style="flex:1"><label>心率</label><input type="number" id="fPulse" inputmode="numeric"></div>
+  </div>
+  <label>备注（选填，如：服药后 / 早晨空腹）</label>
+  <input id="fNote">
+  <div style="margin-top:10px"><button onclick="saveRecord()">保存记录</button></div>
+</div>
+
+<div class="card">
+  <b>趋势图</b>
+  <canvas id="chart" height="240"></canvas>
+  <div style="font-size:12px;color:#888;margin-top:4px">
+    <span style="color:#e0503c">━ 收缩压</span>　<span style="color:#2f6fed">━ 舒张压</span>
+  </div>
+</div>
+
+<div class="card">
+  <b>历史记录</b>
+  <div class="toolbar" style="margin:8px 0">
+    <label style="margin:0">从</label><input type="date" id="qFrom" style="width:auto">
+    <label style="margin:0">至</label><input type="date" id="qTo" style="width:auto">
+    <button class="gray" onclick="render()">筛选</button>
+    <button class="gray" onclick="clearFilter()">全部</button>
+  </div>
+  <table>
+    <thead><tr><th>日期时间</th><th>血压</th><th>心率</th><th>分级</th><th>备注</th><th></th></tr></thead>
+    <tbody id="listBody"></tbody>
+  </table>
+  <div class="toolbar" style="margin-top:10px">
+    <button onclick="exportCsv()">导出 CSV（存到下载目录）</button>
+    <button class="gray" onclick="document.getElementById('importFile').click()">导入 CSV</button>
+    <input type="file" id="importFile" accept=".csv,text/csv" style="display:none">
+  </div>
+</div>
+
 <script>
-function load() { try { return JSON.parse(localStorage.getItem('bp') || '[]'); } catch(e) { return []; } }
-function save(r) { localStorage.setItem('bp', JSON.stringify(r)); }
-function classify(s, d) {
-  if (s >= 140 || d >= 90) return ['偏高', 'hi'];
-  if (s >= 120) return ['正常偏高', 'hi'];
-  return ['正常', 'ok'];
+const LS_P = 'bp_people', LS_D = id => 'bp_data_' + id;
+let people = JSON.parse(localStorage.getItem(LS_P) || 'null');
+if (!people) { people = [{id: 1, name: '我'}]; localStorage.setItem(LS_P, JSON.stringify(people)); }
+let curId = Number(localStorage.getItem('bp_cur') || people[0].id);
+
+function getData(id) { return JSON.parse(localStorage.getItem(LS_D(id)) || '[]'); }
+function setData(id, d) { localStorage.setItem(LS_D(id), JSON.stringify(d)); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function classify(sys, dia) {
+  if (sys < 90 || dia < 60) return ['偏低', '#8e44ad'];
+  if (sys >= 180 || dia >= 110) return ['3级高血压', '#c0392b'];
+  if (sys >= 160 || dia >= 100) return ['2级高血压', '#e74c3c'];
+  if (sys >= 140 || dia >= 90)  return ['1级高血压', '#e67e22'];
+  if (sys >= 130 || dia >= 85)  return ['正常高值', '#f39c12'];
+  if (sys >= 120 || dia >= 80)  return ['偏高', '#b7b700'];
+  return ['正常', '#27ae60'];
 }
-function addRecord() {
-  var s = +document.getElementById('sys').value;
-  var d = +document.getElementById('dia').value;
-  if (!s || !d) { alert('请填写高压和低压'); return; }
-  var r = load();
-  r.unshift({
-    date: document.getElementById('date').value || new Date().toISOString().slice(0,10),
-    sys: s, dia: d, pul: +document.getElementById('pul').value || 0
-  });
-  save(r); render();
+
+function refreshPersonSel() {
+  const sel = document.getElementById('personSel');
+  sel.innerHTML = people.map(p => `<option value="${p.id}" ${p.id==curId?'selected':''}>${esc(p.name)}</option>`).join('');
 }
-function delRecord(i) { var r = load(); r.splice(i, 1); save(r); render(); }
+document.getElementById('personSel').onchange = e => { curId = Number(e.target.value); localStorage.setItem('bp_cur', curId); render(); };
+
+function addPerson() {
+  const name = prompt('新成员名字：');
+  if (!name || !name.trim()) return;
+  const id = Date.now();
+  people.push({id, name: name.trim()});
+  localStorage.setItem(LS_P, JSON.stringify(people));
+  curId = id; localStorage.setItem('bp_cur', curId);
+  refreshPersonSel(); render();
+}
+function delPerson() {
+  if (people.length <= 1) { alert('至少保留一位成员'); return; }
+  const p = people.find(x => x.id == curId);
+  if (!confirm(`删除「${p.name}」的全部记录？`)) return;
+  localStorage.removeItem(LS_D(curId));
+  people = people.filter(x => x.id != curId);
+  curId = people[0].id; localStorage.setItem('bp_cur', curId);
+  localStorage.setItem(LS_P, JSON.stringify(people));
+  refreshPersonSel(); render();
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function nowLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function saveRecord() {
+  const t = document.getElementById('fTime').value;
+  const sys = Number(document.getElementById('fSys').value);
+  const dia = Number(document.getElementById('fDia').value);
+  const pulse = Number(document.getElementById('fPulse').value) || null;
+  const note = document.getElementById('fNote').value.trim();
+  if (!t) return alert('请选择测量时间');
+  if (!sys || !dia) return alert('请填写收缩压和舒张压');
+  if (sys < 50 || sys > 250 || dia < 30 || dia > 150) return alert('数值范围好像不太对，请检查');
+  const data = getData(curId);
+  data.push({id: Date.now(), ts: t, sys, dia, pulse, note});
+  setData(curId, data);
+  document.getElementById('fSys').value = '';
+  document.getElementById('fDia').value = '';
+  document.getElementById('fPulse').value = '';
+  document.getElementById('fNote').value = '';
+  render();
+}
+
+function delRecord(id) {
+  if (!confirm('删除这条记录？')) return;
+  setData(curId, getData(curId).filter(r => r.id !== id));
+  render();
+}
+
+function filtered() {
+  let d = getData(curId).slice().sort((a,b) => a.ts.localeCompare(b.ts));
+  const f = document.getElementById('qFrom').value, t = document.getElementById('qTo').value;
+  if (f) d = d.filter(r => r.ts.slice(0,10) >= f);
+  if (t) d = d.filter(r => r.ts.slice(0,10) <= t);
+  return d;
+}
+function clearFilter() { document.getElementById('qFrom').value=''; document.getElementById('qTo').value=''; render(); }
+
 function render() {
-  var r = load(), html = '<b>历史记录（' + r.length + ' 条）</b>';
-  r.forEach(function(x, i) {
-    var c = classify(x.sys, x.dia);
-    html += '<div class="item"><div>' + x.date + '<br><b>' + x.sys + '/' + x.dia + '</b> mmHg'
-         + (x.pul ? ' · 心率 ' + x.pul : '')
-         + ' <span class="tag ' + c[1] + '">' + c[0] + '</span></div>'
-         + '<button class="del" onclick="delRecord(' + i + ')">删除</button></div>';
-  });
-  document.getElementById('list').innerHTML = html;
+  const recs = filtered();
+  const body = document.getElementById('listBody');
+  body.innerHTML = recs.slice().reverse().map(r => {
+    const [label, color] = classify(r.sys, r.dia);
+    return `<tr>
+      <td>${esc(r.ts.replace('T','<br>'))}</td>
+      <td><b>${r.sys}/${r.dia}</b></td>
+      <td>${r.pulse ?? '-'}</td>
+      <td><span class="badge" style="background:${color}">${label}</span></td>
+      <td>${esc(r.note||'')}</td>
+      <td class="del" onclick="delRecord(${r.id})">删除</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" style="color:#999;text-align:center;padding:14px">暂无记录</td></tr>';
+  drawChart(recs);
 }
-document.getElementById('date').value = new Date().toISOString().slice(0,10);
-render();
+
+function drawChart(recs) {
+  const cv = document.getElementById('chart');
+  const W = cv.parentElement.clientWidth - 28, H = 240;
+  cv.width = W * 2; cv.height = H * 2;
+  cv.style.height = H + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.scale(2, 2);
+  ctx.clearRect(0, 0, W, H);
+  if (recs.length < 2) {
+    ctx.fillStyle = '#999'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(recs.length ? '再多几条记录就能画趋势图了' : '暂无数据', W/2, H/2);
+    return;
+  }
+  const times = recs.map(r => new Date(r.ts).getTime());
+  const minT = Math.min(...times), maxT = Math.max(...times) || minT + 1;
+  let lo = Math.min(...recs.map(r => r.dia)), hi = Math.max(...recs.map(r => r.sys));
+  lo = Math.floor((lo - 5) / 10) * 10; hi = Math.ceil((hi + 5) / 10) * 10;
+  const L = 36, R = 8, T = 10, B = 24;
+  const x = t => L + (maxT === minT ? 0.5 : (t - minT) / (maxT - minT)) * (W - L - R);
+  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  ctx.strokeStyle = '#e5e9f0'; ctx.fillStyle = '#999'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+  for (let v = lo; v <= hi; v += 20) {
+    ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke();
+    ctx.fillText(v, L - 4, y(v) + 3);
+  }
+  ctx.textAlign = 'center';
+  const step = Math.max(1, Math.floor(recs.length / 6));
+  recs.forEach((r, i) => { if (i % step === 0 || i === recs.length-1) ctx.fillText(r.ts.slice(5,10), x(times[i]), H - 8); });
+  const line = (key, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    recs.forEach((r, i) => { const px = x(times[i]), py = y(r[key]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+    ctx.fillStyle = color;
+    recs.forEach((r, i) => { ctx.beginPath(); ctx.arc(x(times[i]), y(r[key]), 3, 0, 7); ctx.fill(); });
+  };
+  line('sys', '#e0503c'); line('dia', '#2f6fed');
+}
+
+function exportCsv() {
+  const name = (people.find(p => p.id == curId) || {name:'记录'}).name;
+  let csv = '\uFEFF日期,时间,收缩压,舒张压,心率,分级,备注\n';
+  filtered().forEach(r => {
+    csv += [r.ts.slice(0,10), r.ts.slice(11), r.sys, r.dia, r.pulse ?? '', classify(r.sys,r.dia)[0], (r.note||'').replace(/,/g,'，')].join(',') + '\n';
+  });
+  const fn = `血压记录_${name}_${new Date().toISOString().slice(0,10)}.csv`;
+  if (window.AndroidBridge && AndroidBridge.saveCsv) AndroidBridge.saveCsv(fn, csv);
+  else {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    a.download = fn; a.click();
+  }
+}
+
+document.getElementById('importFile').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const lines = rd.result.replace(/^﻿/, '').split(/\r?\n/).slice(1).filter(Boolean);
+      const data = getData(curId);
+      let n = 0;
+      for (const line of lines) {
+        const c = line.split(',');
+        if (c.length < 4) continue;
+        const sys = Number(c[2]), dia = Number(c[3]);
+        if (!sys || !dia) continue;
+        data.push({id: Date.now() + n, ts: `${c[0]}T${(c[1]||'00:00').slice(0,5)}`, sys, dia, pulse: Number(c[4]) || null, note: c[6] || ''});
+        n++;
+      }
+      setData(curId, data); render();
+      alert(`成功导入 ${n} 条记录`);
+    } catch (err) { alert('导入失败：' + err); }
+    e.target.value = '';
+  };
+  rd.readAsText(file);
+};
+
+document.getElementById('fTime').value = nowLocal();
+refreshPersonSel(); render();
 </script>
 </body>
 </html>
