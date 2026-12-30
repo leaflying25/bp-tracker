@@ -234,7 +234,10 @@ input::placeholder{color:var(--muted);opacity:.75}
         <label class="field"><span>收缩压（高压）</span><input id="fSys" type="number" inputmode="numeric" placeholder="120"></label>
         <label class="field"><span>舒张压（低压）</span><input id="fDia" type="number" inputmode="numeric" placeholder="80"></label>
         <label class="field span2"><span>心率（选填）</span><input id="fPul" type="number" inputmode="numeric" placeholder="75"></label>
-        <label class="field span2"><span>备注（选填）</span><input id="fNote" type="text" maxlength="60" placeholder="如：服药后 / 运动结束"></label>
+        <label class="field"><span>服药情况</span><select id="fMed"><option value="0">未服药</option><option value="1">已服药</option></select></label>
+        <label class="field"><span>药物名称（自动带入上次，可改）</span><input id="fMedName" type="text" maxlength="30" placeholder="如：氨氯地平"></label>
+        <label class="field span2"><span>剂量（选填）</span><input id="fMedDose" type="text" maxlength="30" placeholder="如：5mg 每日1次"></label>
+        <label class="field span2"><span>备注（选填）</span><input id="fNote" type="text" maxlength="60" placeholder="如：运动结束"></label>
       </div>
       <div class="period-row" id="periodRow"></div>
       <button class="btn-primary" id="btnSave">保存记录</button>
@@ -256,18 +259,24 @@ input::placeholder{color:var(--muted);opacity:.75}
         <button class="chip" data-range="90">近90天</button>
         <button class="chip" data-range="0">全部</button>
       </div>
+      <div class="chips" id="medRow" style="padding-top:0;margin-bottom:6px">
+        <button class="chip active" data-med="all">全部</button>
+        <button class="chip" data-med="1">💊 已服药</button>
+        <button class="chip" data-med="0">未服药</button>
+      </div>
       <div class="chart-box"><canvas id="chart"></canvas></div>
       <div class="legend">
         <span><i class="lg-sys"></i>收缩压</span>
         <span><i class="lg-dia"></i>舒张压</span>
         <span>虚线 = 140 / 90 参考线</span>
+        <span id="lgBand" class="hidden">浅色竖条 = 当日波动范围</span>
       </div>
     </div>
 
     <div class="card">
       <div class="card-title"><span>区间统计</span></div>
       <div class="grid-stats" id="trendStats"></div>
-      <p class="hint">7 天视图按每次测量绘制；30 天以上按每日平均值绘制。</p>
+      <p class="hint">7 天视图按每次测量绘制；30 天以上按每日平均值绘制。可用「已服药/未服药」过滤查看对应曲线；30 天以上视图的浅色竖条表示当日波动范围（当日最低~最高）。</p>
     </div>
   </section>
 
@@ -302,10 +311,11 @@ input::placeholder{color:var(--muted);opacity:.75}
 
     <div class="card">
       <div class="card-title"><span>数据备份</span></div>
-      <button class="btn-ghost" id="btnExport">导出备份（JSON）</button>
-      <button class="btn-ghost" id="btnImport">导入备份（选择文件）</button>
+      <button class="btn-ghost" id="btnImportFile">导入备份（选择文件）</button>
       <input type="file" id="importFile" accept=".json,application/json" style="display:none">
-      <button class="btn-ghost" id="btnImportPaste">导入备份（粘贴文本）</button>
+      <button class="btn-ghost" id="btnImport">导入备份（粘贴文本）</button>
+      <button class="btn-ghost" id="btnExport">导出备份（JSON）</button>
+      <button class="btn-ghost" id="btnImport">导入备份</button>
       <button class="btn-ghost danger" id="btnClear">清空当前成员记录</button>
       <p class="hint">数据保存在本机，卸载应用或清除应用数据会丢失，建议定期导出备份。</p>
     </div>
@@ -317,7 +327,7 @@ input::placeholder{color:var(--muted);opacity:.75}
         1 级 140–159/90–99；2 级 160–179/100–109；3 级 ≥180/≥110（高压、低压任一达到即按高级别计）；偏低 &lt;90/60。
       </p>
       <p class="hint">本应用仅用于日常自我记录与按时提醒，不能替代医生的诊断与治疗建议。血压持续偏高或身体不适请及时就医。</p>
-      <p class="hint">版本 2.1.1 · 数据仅存本机</p>
+      <p class="hint">版本 2.3 · 服药标记 · 趋势过滤与波动范围 · 数据仅存本机</p>
     </div>
   </section>
 </div>
@@ -391,6 +401,7 @@ input::placeholder{color:var(--muted);opacity:.75}
   var editingRemindId = null;
   var activePeriod = '';
   var chartRange = 7;
+  var medFilter = 'all'; // all | 1（已服药）| 0（未服药）
   var currentView = 'record';
   var remindSeen = false;      // 是否看过提醒页（控制红点）
 
@@ -411,7 +422,10 @@ input::placeholder{color:var(--muted);opacity:.75}
     }).map(function (r) {
       return {
         id: String(r.id), userId: String(r.userId), ts: +r.ts, sys: +r.sys, dia: +r.dia,
-        pul: +r.pul || 0, period: r.period ? String(r.period) : '', note: r.note ? String(r.note) : ''
+        pul: +r.pul || 0, period: r.period ? String(r.period) : '', note: r.note ? String(r.note) : '',
+        med: r.med === 1 || r.med === true || r.med === '1' ? 1 : 0,
+        medName: r.medName ? String(r.medName) : '',
+        medDose: r.medDose ? String(r.medDose) : ''
       };
     });
     var ids = {};
@@ -434,7 +448,7 @@ input::placeholder{color:var(--muted);opacity:.75}
       var ts = isNaN(d.getTime()) ? Date.now() : d.getTime();
       var sys = +x.sys, dia = +x.dia;
       if (!isFinite(sys) || !isFinite(dia) || sys <= 0 || dia <= 0) return;
-      st.records.push({ id: uid(), userId: st.users[0].id, ts: ts, sys: sys, dia: dia, pul: +x.pul || 0, period: '', note: '' });
+      st.records.push({ id: uid(), userId: st.users[0].id, ts: ts, sys: sys, dia: dia, pul: +x.pul || 0, period: '', note: '', med: 0, medName: '', medDose: '' });
     });
     return st.records.length ? st : null;
   }
@@ -645,8 +659,11 @@ input::placeholder{color:var(--muted);opacity:.75}
   /* ================= 渲染：记录列表 ================= */
   function recordRow(r) {
     var c = classify(r.sys, r.dia);
+    var medTag = r.med
+      ? '<span class="tag" style="background:#e8f0fe;color:#2563eb">💊' + esc(r.medName || '已服药') + (r.medDose ? ' ' + esc(r.medDose) : '') + '</span>'
+      : '<span class="tag" style="background:#f1f3f7;color:#8a93a3">未服药</span>';
     return '<div class="rec">'
-      + '<div class="rec-time"><b>' + fmtTime(r.ts) + '</b>' + (r.period ? '<span class="period">' + esc(r.period) + '</span>' : '') + '</div>'
+      + '<div class="rec-time"><b>' + fmtTime(r.ts) + '</b>' + (r.period ? '<span class="period">' + esc(r.period) + '</span>' : '') + medTag + '</div>'
       + '<div class="rec-main">'
       + '<div class="rec-val"><b>' + r.sys + '</b><i>/</i><b>' + r.dia + '</b><em>mmHg</em><span class="tag ' + c.cls + '">' + c.label + '</span></div>'
       + (r.pul ? '<div class="rec-sub">心率 ' + r.pul + ' 次/分</div>' : '')
@@ -685,6 +702,9 @@ input::placeholder{color:var(--muted);opacity:.75}
   /* ================= 渲染：趋势 ================= */
   function rangeRecords() {
     var recs = userRecords();
+    if (medFilter !== 'all') {
+      recs = recs.filter(function (r) { return (r.med ? 1 : 0) === +medFilter; });
+    }
     if (chartRange === 0) return recs;
     var from = Date.now() - chartRange * 86400000;
     return recs.filter(function (r) { return r.ts >= from; });
@@ -692,19 +712,29 @@ input::placeholder{color:var(--muted);opacity:.75}
 
   function buildSeries(listAsc) {
     if (chartRange === 7) {
-      return listAsc.map(function (r) { return { t: r.ts, sys: r.sys, dia: r.dia }; });
+      return listAsc.map(function (r) { return { t: r.ts, sys: r.sys, dia: r.dia, lo: r.dia, hi: r.sys }; });
     }
     var map = {}, arr = [];
     each(listAsc, function (r) {
       var k = fmtDate(r.ts);
-      if (!map[k]) { map[k] = { k: k, ss: 0, dd: 0, n: 0 }; arr.push(map[k]); }
-      map[k].ss += r.sys; map[k].dd += r.dia; map[k].n++;
+      if (!map[k]) { map[k] = { k: k, ss: 0, dd: 0, n: 0, smin: Infinity, dmin: Infinity, smax: -Infinity, dmax: -Infinity }; arr.push(map[k]); }
+      var g = map[k];
+      g.ss += r.sys; g.dd += r.dia; g.n++;
+      if (r.sys < g.smin) g.smin = r.sys;
+      if (r.dia < g.dmin) g.dmin = r.dia;
+      if (r.sys > g.smax) g.smax = r.sys;
+      if (r.dia > g.dmax) g.dmax = r.dia;
     });
     return arr.map(function (g) {
       return {
         t: new Date(g.k + 'T12:00:00').getTime(),
         sys: Math.round(g.ss / g.n),
-        dia: Math.round(g.dd / g.n)
+        dia: Math.round(g.dd / g.n),
+        // 当日波动范围（min~max），只画有数据支撑的部分
+        loSys: g.smax === -Infinity ? null : g.smin,
+        hiSys: g.smax === -Infinity ? null : g.smax,
+        loDia: g.dmax === -Infinity ? null : g.dmin,
+        hiDia: g.dmax === -Infinity ? null : g.dmax
       };
     });
   }
@@ -725,7 +755,9 @@ input::placeholder{color:var(--muted);opacity:.75}
         '<div class="gs"><span>最高</span><b>' + Math.max.apply(null, list.map(function (r) { return r.sys; })) + '/' + Math.max.apply(null, list.map(function (r) { return r.dia; })) + '</b></div>' +
         '<div class="gs"><span>最低</span><b>' + Math.min.apply(null, list.map(function (r) { return r.sys; })) + '/' + Math.min.apply(null, list.map(function (r) { return r.dia; })) + '</b></div>';
     }
-    byId('trendRangeText').textContent = chartRange === 0 ? '全部记录' : '近 ' + chartRange + ' 天';
+    byId('trendRangeText').textContent = (chartRange === 0 ? '全部记录' : '近 ' + chartRange + ' 天')
+      + (medFilter === 'all' ? '' : medFilter === '1' ? ' · 已服药' : ' · 未服药');
+    byId('lgBand').classList.toggle('hidden', chartRange === 7);
     if (currentView === 'trend') requestAnimationFrame(drawChart);
   }
 
@@ -846,6 +878,21 @@ input::placeholder{color:var(--muted);opacity:.75}
 
     series('sys', cSys, 'rgba(229,72,77,.16)');
     series('dia', cDia, null);
+
+    // 当日波动范围（30 天及以上视图）：min~max 竖向带
+    if (chartRange !== 7) {
+      each(pts, function (p) {
+        [['sys', 'loSys', 'hiSys', cSys], ['dia', 'loDia', 'hiDia', cDia]].forEach(function (cfg) {
+          var loV = p[cfg[1]], hiV = p[cfg[2]];
+          if (loV == null || hiV == null || hiV <= loV) return;
+          var x = X(p.t);
+          ctx.fillStyle = cfg[3];
+          ctx.globalAlpha = 0.13;
+          ctx.fillRect(x - 3, Y(hiV), 6, Math.max(2, Y(loV) - Y(hiV)));
+          ctx.globalAlpha = 1;
+        });
+      });
+    }
 
     // 数据点
     if (pts.length <= 45) {
@@ -1065,13 +1112,31 @@ input::placeholder{color:var(--muted);opacity:.75}
     markPeriodUI();
   }
 
-  function resetForm() {
+  // 记住上次使用的药名/剂量，下次自动带入（药不会天天换，仍可手动修改）
+  var lastMed = { name: '', dose: '' };
+
+  function rememberLastMed() {
+    var recs = userRecords().slice().sort(function (a, b) { return b.ts - a.ts; });
+    for (var i = 0; i < recs.length; i++) {
+      if (recs[i].med && (recs[i].medName || recs[i].medDose)) {
+        lastMed = { name: recs[i].medName || '', dose: recs[i].medDose || '' };
+        return;
+      }
+    }
+  }
+
+  function resetForm(keepMed) {
+    if (keepMed === undefined) rememberLastMed();
     editingId = null;
     activePeriod = '';
     byId('fSys').value = '';
     byId('fDia').value = '';
     byId('fPul').value = '';
     byId('fNote').value = '';
+    byId('fMed').value = '0';
+    // 药名/剂量：从上次记录带入，减少每天重复输入
+    byId('fMedName').value = lastMed.name;
+    byId('fMedDose').value = lastMed.dose;
     byId('fDate').value = fmtDate(Date.now());
     byId('fTime').value = fmtTime(Date.now());
     byId('btnSave').textContent = '保存记录';
@@ -1088,6 +1153,10 @@ input::placeholder{color:var(--muted);opacity:.75}
     var pulRaw = byId('fPul').value.trim();
     var pul = pulRaw === '' ? 0 : parseInt(pulRaw, 10);
     var note = byId('fNote').value.trim();
+    var med = byId('fMed').value === '1' ? 1 : 0;
+    var medName = byId('fMedName').value.trim();
+    var medDose = byId('fMedDose').value.trim();
+    if (med === 1 && medName && medDose) note = note || '服药：' + medName + ' ' + medDose;
 
     if (!dateStr) dateStr = fmtDate(Date.now());
     if (!timeStr) timeStr = fmtTime(Date.now());
@@ -1108,11 +1177,13 @@ input::placeholder{color:var(--muted);opacity:.75}
       if (target) {
         target.ts = ts; target.sys = sys; target.dia = dia;
         target.pul = pul; target.period = activePeriod; target.note = note;
+        target.med = med; target.medName = medName; target.medDose = medDose;
       }
     } else {
       state.records.push({
         id: uid(), userId: state.activeUserId, ts: ts, sys: sys, dia: dia,
-        pul: pul, period: activePeriod, note: note
+        pul: pul, period: activePeriod, note: note,
+        med: med, medName: medName, medDose: medDose
       });
     }
 
@@ -1135,6 +1206,9 @@ input::placeholder{color:var(--muted);opacity:.75}
     byId('fDia').value = r.dia;
     byId('fPul').value = r.pul ? r.pul : '';
     byId('fNote').value = r.note || '';
+    byId('fMed').value = r.med ? '1' : '0';
+    byId('fMedName').value = r.medName || '';
+    byId('fMedDose').value = r.medDose || '';
     activePeriod = r.period || '';
     markPeriodUI();
     byId('btnSave').textContent = '更新记录';
@@ -1327,7 +1401,7 @@ input::placeholder{color:var(--muted);opacity:.75}
   function importBackup() {
     openModal({
       title: '导入备份',
-      html: '<p class="hint" style="margin-top:0">推荐用「导入备份（选择文件）」直接选 JSON 文件。也可以在这里粘贴之前导出的 JSON 内容，导入会与现有数据合并，不会删除已有记录。</p>'
+      html: '<p class="hint" style="margin-top:0">推荐用「导入备份（选择文件）」直接选 JSON 备份文件。也可以在这里粘贴 JSON 内容，导入会与现有数据合并，不会删除已有记录。</p>'
         + '<textarea class="modal-textarea" id="importText" placeholder="在此粘贴 JSON"></textarea>',
       okText: '导入',
       onOk: function () {
@@ -1375,17 +1449,20 @@ input::placeholder{color:var(--muted);opacity:.75}
     byId('btnAddUser2').addEventListener('click', addUser);
     byId('btnAddRemind').addEventListener('click', function () { openRemindEditor(null); });
     byId('btnExport').addEventListener('click', exportBackup);
-    byId('btnImport').addEventListener('click', function () { byId('importFile').click(); });
-    byId('btnImportPaste').addEventListener('click', importBackup);
+    byId('btnImportFile').addEventListener('click', function () { byId('importFile').click(); });
     byId('importFile').addEventListener('change', function () {
       var f = this.files && this.files[0];
       this.value = '';
       if (!f) return;
       var reader = new FileReader();
-      reader.onload = function () { applyImportText(String(reader.result)); };
+      reader.onload = function () {
+        var ok = applyImportText(String(reader.result));
+        if (ok) switchView('record');
+      };
       reader.onerror = function () { showToast('读取文件失败，请重试'); };
       reader.readAsText(f);
     });
+    byId('btnImport').addEventListener('click', importBackup);
     byId('btnClear').addEventListener('click', clearCurrentUser);
 
     byId('btnAskPerm').addEventListener('click', function () {
@@ -1442,6 +1519,16 @@ input::placeholder{color:var(--muted);opacity:.75}
       var b = e.target.closest ? e.target.closest('.chip') : null;
       if (!b) return;
       chartRange = parseInt(b.getAttribute('data-range'), 10) || 0;
+      renderTrend();
+    });
+
+    byId('medRow').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.chip') : null;
+      if (!b) return;
+      medFilter = b.getAttribute('data-med') || 'all';
+      each(document.querySelectorAll('#medRow .chip'), function (c) {
+        c.classList.toggle('active', (c.getAttribute('data-med') || 'all') === medFilter);
+      });
       renderTrend();
     });
 
