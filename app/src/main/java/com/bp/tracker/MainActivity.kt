@@ -87,6 +87,20 @@ class MainActivity : AppCompatActivity() {
         // 无论哪种进入方式，都确保通知渠道存在、闹钟对齐
         ReminderStore.ensureChannel(this)
         ReminderStore.scheduleAll(this)
+        requestNotificationPermissionIfNeeded()
+    }
+
+    /**
+     * Android 13（API 33）起通知属于运行时权限，不请求就不会弹任何提醒通知，
+     * 也不会被系统明确拒绝——用户只会发现"提醒没效果"。启动时请求一次。
+     */
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2001)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -127,6 +141,8 @@ class MainActivity : AppCompatActivity() {
             ReminderStore.saveAll(applicationContext, list)
             ReminderStore.ensureChannel(applicationContext)
             ReminderStore.scheduleAll(applicationContext)
+            // 用户主动设置提醒时补一次通知权限请求（此前可能拒绝过或未弹窗）
+            runOnUiThread { requestNotificationPermissionIfNeeded() }
         }
 
         /** 打开系统的"闹钟和提醒"权限页（Android 14 起精确闹钟需要用户授权一次） */
@@ -152,10 +168,13 @@ class MainActivity : AppCompatActivity() {
         /** 提醒功能是否可用 + 当前是否有精确闹钟权限，返回 "1"/"0","exact"/"inexact" */
         @JavascriptInterface
         fun reminderStatus(): String {
+            val notifOk = if (Build.VERSION.SDK_INT >= 33) {
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            } else true
             val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 (getSystemService(ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()
             } else true
-            return "1," + (if (canExact) "exact" else "inexact")
+            return "1," + (if (canExact) "exact" else "inexact") + "," + (if (notifOk) "notif" else "nonotif")
         }
 
         /** 把 JSON 备份写到「下载/BpTracker/」，返回给用户看的位置说明，失败返回空串 */

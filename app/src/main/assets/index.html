@@ -288,6 +288,9 @@ input::placeholder{color:var(--muted);opacity:.75}
       <div class="permission-tip hidden" id="permTip" style="margin-top:10px">
         提醒还没生效：需要允许<b>"闹钟和提醒"</b>权限。点下面的按钮去系统设置开启，返回后自动生效。
       </div>
+      <div class="permission-tip hidden" id="notifTip" style="margin-top:10px">
+        提醒可能不生效：App 的<b>通知权限</b>未开启。请在系统设置 → 应用 → 血压记录 → 通知 里允许通知，否则提醒不会弹出。
+      </div>
       <button class="btn-ghost hidden" id="btnAskPerm" style="margin-top:10px">去开启"闹钟和提醒"权限</button>
       <p class="hint" id="remindHint">提醒用系统通知弹出，声音和震动跟随你手机的通知设置；在系统设置 → 应用 → 血压记录 → 通知 里可调整。手机重启后会自动恢复提醒。</p>
     </div>
@@ -949,12 +952,14 @@ input::placeholder{color:var(--muted);opacity:.75}
   /* ================= 渲染：提醒 ================= */
   var hasNative = false;
   var alarmExact = true;
+  var notifOk = true;
   (function () {
     try {
       if (window.AndroidBP && window.AndroidBP.reminderStatus) {
         var s = String(window.AndroidBP.reminderStatus() || '');
         hasNative = s.charAt(0) === '1';
         alarmExact = s.indexOf('exact') >= 0;
+        notifOk = s.indexOf('nonotif') < 0;
       }
     } catch (e) {}
   })();
@@ -998,6 +1003,7 @@ input::placeholder{color:var(--muted);opacity:.75}
     var needPerm = hasNative && !alarmExact;
     byId('permTip').classList.toggle('hidden', !needPerm);
     byId('btnAskPerm').classList.toggle('hidden', !needPerm);
+    byId('notifTip').classList.toggle('hidden', !hasNative || notifOk);
   }
 
   function updateRemindDot() {
@@ -1280,9 +1286,13 @@ input::placeholder{color:var(--muted);opacity:.75}
       onOk: function () {
         state.records = state.records.filter(function (r) { return r.userId !== id; });
         reminders = reminders.filter(function (r) { return r.userId !== id; });
-        if (state.activeUserId === id) state.activeUserId = state.users[0].id;
+        state.users = state.users.filter(function (x) { return x.id !== id; });
+        if (state.activeUserId === id) {
+          state.activeUserId = state.users.length ? state.users[0].id : '';
+        }
         saveState();
         saveReminders();
+        resetForm(true);
         renderAll();
         showToast('已删除');
         return true;
