@@ -1,262 +1,1172 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f6fed">
 <title>血压记录</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: system-ui, "PingFang SC", sans-serif; background: #f2f5f9; color: #222; padding: 12px; max-width: 720px; margin: 0 auto; }
-  h1 { font-size: 20px; margin-bottom: 10px; }
-  .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-  label { font-size: 13px; color: #666; display: block; margin: 8px 0 3px; }
-  input, select, textarea { width: 100%; padding: 9px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
-  .row { display: flex; gap: 8px; }
-  button { border: none; border-radius: 8px; padding: 10px 14px; font-size: 15px; cursor: pointer; background: #2f6fed; color: #fff; }
-  button.gray { background: #e3e7ee; color: #333; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { padding: 7px 5px; border-bottom: 1px solid #eee; text-align: left; }
-  .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; color: #fff; white-space: nowrap; }
-  canvas { width: 100%; }
-  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .del { color: #e0503c; cursor: pointer; font-size: 13px; }
+:root{
+  --bg:#f2f4f8;--card:#ffffff;--text:#1b2130;--muted:#7b8494;--line:#e8ebf1;
+  --primary:#2f6fed;--ok:#1e9e5a;--ok-bg:#e7f8ee;--warn:#b7791f;--warn-bg:#fdf4e3;
+  --hi:#d64545;--hi-bg:#fdeceb;--low:#3b7dd8;--low-bg:#e8f1fd;
+  --chart-sys:#e5484d;--chart-dia:#3b82f6;
+  --shadow:0 2px 10px rgba(24,38,68,.06);--radius:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#11141b;--card:#1b2029;--text:#e8ecf4;--muted:#96a0b2;--line:#2a3140;
+    --primary:#4a86ff;--ok:#4ecb8b;--ok-bg:#12301f;--warn:#e3b341;--warn-bg:#33290f;
+    --hi:#ff7a6e;--hi-bg:#3a1a17;--low:#6aa9ff;--low-bg:#14263f;
+    --chart-sys:#ff7b72;--chart-dia:#79b8ff;
+    --shadow:0 2px 10px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);color:var(--text);overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;
+  font-size:15px;line-height:1.45;display:flex;flex-direction:column;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;border:none;background:none;padding:0;cursor:pointer}
+h1{font-size:17px;margin:0;font-weight:600}
+.hidden{display:none !important}
+
+/* ---------- 顶部 ---------- */
+.app-header{
+  flex:none;background:var(--card);border-bottom:1px solid var(--line);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 8px;
+}
+.title-row{display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:7px}
+.brand i{
+  width:26px;height:26px;border-radius:8px;background:var(--primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px
+}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:9px 0 1px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;padding:6px 14px;border-radius:999px;background:var(--bg);color:var(--muted);
+  border:1px solid var(--line);font-size:14px;white-space:nowrap
+}
+.chip.active{background:var(--primary);color:#fff;border-color:transparent}
+.banner{margin-top:8px;background:var(--hi-bg);color:var(--hi);font-size:12px;padding:8px 10px;border-radius:10px}
+
+/* ---------- 主体 ---------- */
+#main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 14px 20px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-top:12px}
+.card-title{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:10px}
+.link{font-size:13px;color:var(--primary)}
+
+/* 概览 */
+.hero-top{display:flex;align-items:center;justify-content:space-between}
+.hero-label{font-size:13px;color:var(--muted)}
+.hero-val{display:flex;align-items:baseline;gap:4px;margin:5px 0 2px}
+.hero-val b{font-size:36px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.hero-val i{font-size:22px;font-style:normal;color:var(--muted)}
+.hero-val em{font-size:12px;font-style:normal;color:var(--muted);margin-left:4px}
+.hero-sub{font-size:12.5px;color:var(--muted);min-height:18px}
+.stat-row{display:flex;gap:8px;margin-top:13px;border-top:1px solid var(--line);padding-top:11px}
+.stat{flex:1;text-align:center;min-width:0}
+.stat b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+
+/* 表单 */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.span2{grid-column:1 / -1}
+/* 超窄屏（<345dp）改为单列，避免原生日期控件被挤压截断 */
+@media (max-width:345px){ .grid2{grid-template-columns:1fr} }
+.field{display:block;min-width:0}
+.field>span{display:block;font-size:12px;color:var(--muted);margin:0 0 5px 3px}
+input[type=date],input[type=time],input[type=number],input[type=text]{
+  width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;
+  background:var(--bg);color:var(--text);font-size:16px;font-family:inherit;outline:none;
+  -webkit-appearance:none;appearance:none;min-height:46px
+}
+input:focus{border-color:var(--primary);background:var(--card)}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input::placeholder{color:var(--muted);opacity:.75}
+.period-row{display:flex;gap:5px;overflow-x:auto;margin-top:11px;padding-bottom:2px;scrollbar-width:none}
+.period-row::-webkit-scrollbar{display:none}
+.pchip{
+  flex:none;padding:6px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);
+  color:var(--muted);font-size:12px
+}
+.pchip.active{background:var(--primary);color:#fff;border-color:transparent}
+.btn-primary{
+  width:100%;margin-top:14px;padding:14px;border-radius:14px;background:var(--primary);
+  color:#fff;font-size:16px;font-weight:600
+}
+.btn-primary:active{filter:brightness(.92)}
+.btn-ghost{
+  display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;background:var(--bg);
+  border:1px solid var(--line);font-size:14px;text-align:center
+}
+.btn-ghost.danger{color:var(--hi)}
+.hint{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.6}
+
+/* 记录列表 */
+.day{margin-top:14px}
+.day:first-child{margin-top:0}
+.day-hd{display:flex;align-items:baseline;gap:8px;padding-bottom:5px}
+.day-hd b{font-size:14px}
+.day-hd span{font-size:12px;color:var(--muted)}
+.rec{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.rec-time{width:48px;flex:none}
+.rec-time b{display:block;font-size:14px;font-variant-numeric:tabular-nums;color:var(--text)}
+.period{display:inline-block;font-size:10.5px;color:var(--muted);background:var(--bg);border-radius:6px;padding:1px 5px;margin-top:3px}
+.rec-main{flex:1;min-width:0}
+.rec-val{display:flex;align-items:baseline;gap:3px;flex-wrap:wrap}
+.rec-val b{font-size:19px;font-variant-numeric:tabular-nums}
+.rec-val i{font-style:normal;color:var(--muted)}
+.rec-val em{font-style:normal;font-size:11px;color:var(--muted);margin-left:1px}
+.rec-val .tag{margin-left:5px}
+.rec-sub{font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.rec-act{display:flex;flex-direction:column;gap:5px;flex:none}
+.rec-act button{font-size:11.5px;color:var(--muted);padding:4px 8px;border-radius:8px;background:var(--bg);white-space:nowrap}
+.rec-act button[data-act=del]{color:var(--hi)}
+.empty{text-align:center;padding:26px 0;color:var(--muted);font-size:14px}
+.empty span{display:block;font-size:12px;margin-top:4px}
+
+.tag{font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}
+.tag.lvl1,.tag.lvl2,.tag.lvl3{background:var(--hi-bg);color:var(--hi)}
+.tag.low{background:var(--low-bg);color:var(--low)}
+.tag.none{background:var(--bg);color:var(--muted)}
+
+/* 趋势 */
+.chart-box{width:100%;min-height:230px}
+.chart-box canvas{display:block}
+.legend{display:flex;gap:16px;justify-content:center;margin-top:6px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.lg-sys{background:var(--chart-sys)}
+.lg-dia{background:var(--chart-dia)}
+.grid-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gs{background:var(--bg);border-radius:12px;padding:9px 12px}
+.gs span{display:block;font-size:11px;color:var(--muted)}
+.gs b{font-size:16.5px;font-variant-numeric:tabular-nums}
+
+/* 成员行 */
+.urow{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.urow:first-child{border-top:none;padding-top:0}
+.uinfo{flex:1;min-width:0}
+.uinfo b{font-size:15px}
+.uact{display:flex;gap:6px;flex:none}
+.uact button{font-size:12px;color:var(--muted);padding:5px 9px;border-radius:8px;background:var(--bg);white-space:nowrap}
+.uact button[data-uact=remove]{color:var(--hi)}
+
+/* 底部导航 */
+.tabbar{flex:none;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;padding:8px 0 9px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:11px}
+.tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.active{color:var(--primary)}
+
+/* 弹窗 / toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:22px;z-index:100}
+.modal-card{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:420px;max-height:82vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.modal-card h3{margin:0 0 10px;font-size:16px}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions button{flex:1;margin-top:0}
+.modal-input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:16px;font-family:inherit;outline:none}
+.modal-textarea{width:100%;height:150px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:none;outline:none}
+#toast{
+  position:fixed;left:50%;bottom:84px;transform:translate(-50%,10px);z-index:200;
+  background:rgba(28,33,43,.93);color:#fff;padding:9px 18px;border-radius:999px;font-size:13px;
+  opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:82%;text-align:center
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
-<h1>🩺 血压记录</h1>
 
-<div class="card">
-  <div class="toolbar">
-    <select id="personSel" style="flex:1"></select>
-    <button class="gray" onclick="addPerson()">＋新增</button>
-    <button class="gray" onclick="delPerson()">删除</button>
+<div class="app-header">
+  <div class="title-row">
+    <div class="brand"><i>＋</i><h1>血压记录</h1></div>
+    <button class="link" id="btnAddUser">＋ 成员</button>
+  </div>
+  <div class="chips" id="userChips"></div>
+  <div class="banner hidden" id="banner"></div>
+</div>
+
+<div id="main">
+
+  <!-- ============ 记录 ============ -->
+  <section class="view" id="view-record">
+
+    <div class="card hero">
+      <div class="hero-top">
+        <span class="hero-label">最近一次</span>
+        <span class="tag none" id="heroTag">无数据</span>
+      </div>
+      <div class="hero-val">
+        <b id="heroSys">--</b><i>/</i><b id="heroDia">--</b><em>mmHg</em>
+      </div>
+      <div class="hero-sub" id="heroSub">还没有记录，填下第一条吧</div>
+      <div class="stat-row">
+        <div class="stat"><b id="statToday">0</b><span>今日次数</span></div>
+        <div class="stat"><b id="statAvg">--</b><span>近7天平均</span></div>
+        <div class="stat"><b id="statCount">0</b><span>累计记录</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span id="formTitle">添加记录</span>
+        <button class="link hidden" id="btnCancel">取消编辑</button>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>日期</span><input id="fDate" type="date"></label>
+        <label class="field"><span>时间</span><input id="fTime" type="time"></label>
+        <label class="field"><span>收缩压（高压）</span><input id="fSys" type="number" inputmode="numeric" placeholder="120"></label>
+        <label class="field"><span>舒张压（低压）</span><input id="fDia" type="number" inputmode="numeric" placeholder="80"></label>
+        <label class="field span2"><span>心率（选填）</span><input id="fPul" type="number" inputmode="numeric" placeholder="75"></label>
+        <label class="field span2"><span>备注（选填）</span><input id="fNote" type="text" maxlength="60" placeholder="如：服药后 / 运动结束"></label>
+      </div>
+      <div class="period-row" id="periodRow"></div>
+      <button class="btn-primary" id="btnSave">保存记录</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>历史记录</span><span id="listCount"></span></div>
+      <div id="list"></div>
+    </div>
+  </section>
+
+  <!-- ============ 趋势 ============ -->
+  <section class="view hidden" id="view-trend">
+    <div class="card">
+      <div class="card-title"><span>趋势曲线</span><span id="trendRangeText"></span></div>
+      <div class="chips" id="rangeRow" style="padding-top:0;margin-bottom:6px">
+        <button class="chip" data-range="7">近7天</button>
+        <button class="chip" data-range="30">近30天</button>
+        <button class="chip" data-range="90">近90天</button>
+        <button class="chip" data-range="0">全部</button>
+      </div>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+      <div class="legend">
+        <span><i class="lg-sys"></i>收缩压</span>
+        <span><i class="lg-dia"></i>舒张压</span>
+        <span>虚线 = 140 / 90 参考线</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>区间统计</span></div>
+      <div class="grid-stats" id="trendStats"></div>
+      <p class="hint">7 天视图按每次测量绘制；30 天以上按每日平均值绘制。</p>
+    </div>
+  </section>
+
+  <!-- ============ 我的 ============ -->
+  <section class="view hidden" id="view-me">
+    <div class="card">
+      <div class="card-title"><span>成员管理</span><button class="link" id="btnAddUser2">＋ 添加成员</button></div>
+      <div id="userList"></div>
+      <p class="hint">每位成员的数据独立保存，可在页面顶部切换。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>数据备份</span></div>
+      <button class="btn-ghost" id="btnExport">导出备份（JSON）</button>
+      <button class="btn-ghost" id="btnImport">导入备份</button>
+      <button class="btn-ghost danger" id="btnClear">清空当前成员记录</button>
+      <p class="hint">数据保存在本机，卸载应用或清除应用数据会丢失，建议定期导出备份。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>关于</span></div>
+      <p class="hint" style="margin-top:0">
+        分级参考《中国高血压防治指南》：正常 &lt;120/80；正常高值 120–139/80–89；
+        1 级 140–159/90–99；2 级 160–179/100–109；3 级 ≥180/≥110（高压、低压任一达到即按高级别计）；偏低 &lt;90/60。
+      </p>
+      <p class="hint">本应用仅用于日常自我记录，不能替代医生的诊断与治疗建议。血压持续偏高或身体不适请及时就医。</p>
+      <p class="hint">版本 2.0 · 数据仅存本机</p>
+    </div>
+  </section>
+</div>
+
+<nav class="tabbar">
+  <button class="tab active" data-view="record">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><em>记录</em>
+  </button>
+  <button class="tab" data-view="trend">
+    <svg viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg><em>趋势</em>
+  </button>
+  <button class="tab" data-view="me">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><em>我的</em>
+  </button>
+</nav>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="modalCancel" style="margin-top:0">取消</button>
+      <button class="btn-primary" id="modalOk" style="margin-top:0">确定</button>
+    </div>
   </div>
 </div>
 
-<div class="card">
-  <b>添加记录</b>
-  <label>测量时间</label>
-  <input type="datetime-local" id="fTime">
-  <div class="row">
-    <div style="flex:1"><label>收缩压（高压）mmHg</label><input type="number" id="fSys" inputmode="numeric"></div>
-    <div style="flex:1"><label>舒张压（低压）mmHg</label><input type="number" id="fDia" inputmode="numeric"></div>
-    <div style="flex:1"><label>心率</label><input type="number" id="fPulse" inputmode="numeric"></div>
-  </div>
-  <label>备注（选填，如：服药后 / 早晨空腹）</label>
-  <input id="fNote">
-  <div style="margin-top:10px"><button onclick="saveRecord()">保存记录</button></div>
-</div>
-
-<div class="card">
-  <b>趋势图</b>
-  <canvas id="chart" height="240"></canvas>
-  <div style="font-size:12px;color:#888;margin-top:4px">
-    <span style="color:#e0503c">━ 收缩压</span>　<span style="color:#2f6fed">━ 舒张压</span>
-  </div>
-</div>
-
-<div class="card">
-  <b>历史记录</b>
-  <div class="toolbar" style="margin:8px 0">
-    <label style="margin:0">从</label><input type="date" id="qFrom" style="width:auto">
-    <label style="margin:0">至</label><input type="date" id="qTo" style="width:auto">
-    <button class="gray" onclick="render()">筛选</button>
-    <button class="gray" onclick="clearFilter()">全部</button>
-  </div>
-  <table>
-    <thead><tr><th>日期时间</th><th>血压</th><th>心率</th><th>分级</th><th>备注</th><th></th></tr></thead>
-    <tbody id="listBody"></tbody>
-  </table>
-  <div class="toolbar" style="margin-top:10px">
-    <button onclick="exportCsv()">导出 CSV（存到下载目录）</button>
-    <button class="gray" onclick="document.getElementById('importFile').click()">导入 CSV</button>
-    <input type="file" id="importFile" accept=".csv,text/csv" style="display:none">
-  </div>
-</div>
+<div id="toast"></div>
 
 <script>
-const LS_P = 'bp_people', LS_D = id => 'bp_data_' + id;
-let people = JSON.parse(localStorage.getItem(LS_P) || 'null');
-if (!people) { people = [{id: 1, name: '我'}]; localStorage.setItem(LS_P, JSON.stringify(people)); }
-let curId = Number(localStorage.getItem('bp_cur') || people[0].id);
+(function () {
+  'use strict';
 
-function getData(id) { return JSON.parse(localStorage.getItem(LS_D(id)) || '[]'); }
-function setData(id, d) { localStorage.setItem(LS_D(id), JSON.stringify(d)); }
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  /* ================= 常量 / 工具 ================= */
+  var LS_KEY = 'bpTracker.v2';
+  var LEGACY_KEY = 'bp';
+  var PERIODS = ['晨起', '上午', '中午', '下午', '晚间', '睡前'];
 
-function classify(sys, dia) {
-  if (sys < 90 || dia < 60) return ['偏低', '#8e44ad'];
-  if (sys >= 180 || dia >= 110) return ['3级高血压', '#c0392b'];
-  if (sys >= 160 || dia >= 100) return ['2级高血压', '#e74c3c'];
-  if (sys >= 140 || dia >= 90)  return ['1级高血压', '#e67e22'];
-  if (sys >= 130 || dia >= 85)  return ['正常高值', '#f39c12'];
-  if (sys >= 120 || dia >= 80)  return ['偏高', '#b7b700'];
-  return ['正常', '#27ae60'];
-}
-
-function refreshPersonSel() {
-  const sel = document.getElementById('personSel');
-  sel.innerHTML = people.map(p => `<option value="${p.id}" ${p.id==curId?'selected':''}>${esc(p.name)}</option>`).join('');
-}
-document.getElementById('personSel').onchange = e => { curId = Number(e.target.value); localStorage.setItem('bp_cur', curId); render(); };
-
-function addPerson() {
-  const name = prompt('新成员名字：');
-  if (!name || !name.trim()) return;
-  const id = Date.now();
-  people.push({id, name: name.trim()});
-  localStorage.setItem(LS_P, JSON.stringify(people));
-  curId = id; localStorage.setItem('bp_cur', curId);
-  refreshPersonSel(); render();
-}
-function delPerson() {
-  if (people.length <= 1) { alert('至少保留一位成员'); return; }
-  const p = people.find(x => x.id == curId);
-  if (!confirm(`删除「${p.name}」的全部记录？`)) return;
-  localStorage.removeItem(LS_D(curId));
-  people = people.filter(x => x.id != curId);
-  curId = people[0].id; localStorage.setItem('bp_cur', curId);
-  localStorage.setItem(LS_P, JSON.stringify(people));
-  refreshPersonSel(); render();
-}
-
-function pad(n) { return String(n).padStart(2, '0'); }
-function nowLocal() {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function saveRecord() {
-  const t = document.getElementById('fTime').value;
-  const sys = Number(document.getElementById('fSys').value);
-  const dia = Number(document.getElementById('fDia').value);
-  const pulse = Number(document.getElementById('fPulse').value) || null;
-  const note = document.getElementById('fNote').value.trim();
-  if (!t) return alert('请选择测量时间');
-  if (!sys || !dia) return alert('请填写收缩压和舒张压');
-  if (sys < 50 || sys > 250 || dia < 30 || dia > 150) return alert('数值范围好像不太对，请检查');
-  const data = getData(curId);
-  data.push({id: Date.now(), ts: t, sys, dia, pulse, note});
-  setData(curId, data);
-  document.getElementById('fSys').value = '';
-  document.getElementById('fDia').value = '';
-  document.getElementById('fPulse').value = '';
-  document.getElementById('fNote').value = '';
-  render();
-}
-
-function delRecord(id) {
-  if (!confirm('删除这条记录？')) return;
-  setData(curId, getData(curId).filter(r => r.id !== id));
-  render();
-}
-
-function filtered() {
-  let d = getData(curId).slice().sort((a,b) => a.ts.localeCompare(b.ts));
-  const f = document.getElementById('qFrom').value, t = document.getElementById('qTo').value;
-  if (f) d = d.filter(r => r.ts.slice(0,10) >= f);
-  if (t) d = d.filter(r => r.ts.slice(0,10) <= t);
-  return d;
-}
-function clearFilter() { document.getElementById('qFrom').value=''; document.getElementById('qTo').value=''; render(); }
-
-function render() {
-  const recs = filtered();
-  const body = document.getElementById('listBody');
-  body.innerHTML = recs.slice().reverse().map(r => {
-    const [label, color] = classify(r.sys, r.dia);
-    return `<tr>
-      <td>${esc(r.ts.replace('T','<br>'))}</td>
-      <td><b>${r.sys}/${r.dia}</b></td>
-      <td>${r.pulse ?? '-'}</td>
-      <td><span class="badge" style="background:${color}">${label}</span></td>
-      <td>${esc(r.note||'')}</td>
-      <td class="del" onclick="delRecord(${r.id})">删除</td>
-    </tr>`;
-  }).join('') || '<tr><td colspan="6" style="color:#999;text-align:center;padding:14px">暂无记录</td></tr>';
-  drawChart(recs);
-}
-
-function drawChart(recs) {
-  const cv = document.getElementById('chart');
-  const W = cv.parentElement.clientWidth - 28, H = 240;
-  cv.width = W * 2; cv.height = H * 2;
-  cv.style.height = H + 'px';
-  const ctx = cv.getContext('2d');
-  ctx.scale(2, 2);
-  ctx.clearRect(0, 0, W, H);
-  if (recs.length < 2) {
-    ctx.fillStyle = '#999'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(recs.length ? '再多几条记录就能画趋势图了' : '暂无数据', W/2, H/2);
-    return;
+  function byId(id) { return document.getElementById(id); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtDate(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fmtTime(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function weekName(ts) { return '日一二三四五六'.charAt(new Date(ts).getDay()); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
   }
-  const times = recs.map(r => new Date(r.ts).getTime());
-  const minT = Math.min(...times), maxT = Math.max(...times) || minT + 1;
-  let lo = Math.min(...recs.map(r => r.dia)), hi = Math.max(...recs.map(r => r.sys));
-  lo = Math.floor((lo - 5) / 10) * 10; hi = Math.ceil((hi + 5) / 10) * 10;
-  const L = 36, R = 8, T = 10, B = 24;
-  const x = t => L + (maxT === minT ? 0.5 : (t - minT) / (maxT - minT)) * (W - L - R);
-  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-  ctx.strokeStyle = '#e5e9f0'; ctx.fillStyle = '#999'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
-  for (let v = lo; v <= hi; v += 20) {
-    ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke();
-    ctx.fillText(v, L - 4, y(v) + 3);
-  }
-  ctx.textAlign = 'center';
-  const step = Math.max(1, Math.floor(recs.length / 6));
-  recs.forEach((r, i) => { if (i % step === 0 || i === recs.length-1) ctx.fillText(r.ts.slice(5,10), x(times[i]), H - 8); });
-  const line = (key, color) => {
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
-    recs.forEach((r, i) => { const px = x(times[i]), py = y(r[key]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
-    ctx.stroke();
-    ctx.fillStyle = color;
-    recs.forEach((r, i) => { ctx.beginPath(); ctx.arc(x(times[i]), y(r[key]), 3, 0, 7); ctx.fill(); });
-  };
-  line('sys', '#e0503c'); line('dia', '#2f6fed');
-}
+  function each(list, fn) { for (var i = 0; i < list.length; i++) fn(list[i], i); }
+  function sum(arr, key) { var s = 0; for (var i = 0; i < arr.length; i++) s += arr[i][key]; return s; }
 
-function exportCsv() {
-  const name = (people.find(p => p.id == curId) || {name:'记录'}).name;
-  let csv = '\uFEFF日期,时间,收缩压,舒张压,心率,分级,备注\n';
-  filtered().forEach(r => {
-    csv += [r.ts.slice(0,10), r.ts.slice(11), r.sys, r.dia, r.pulse ?? '', classify(r.sys,r.dia)[0], (r.note||'').replace(/,/g,'，')].join(',') + '\n';
-  });
-  const fn = `血压记录_${name}_${new Date().toISOString().slice(0,10)}.csv`;
-  if (window.AndroidBridge && AndroidBridge.saveCsv) AndroidBridge.saveCsv(fn, csv);
-  else {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
-    a.download = fn; a.click();
-  }
-}
-
-document.getElementById('importFile').onchange = e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const rd = new FileReader();
-  rd.onload = () => {
+  /* ================= 存储 ================= */
+  var storageOK = true;
+  (function () {
     try {
-      const lines = rd.result.replace(/^﻿/, '').split(/\r?\n/).slice(1).filter(Boolean);
-      const data = getData(curId);
-      let n = 0;
-      for (const line of lines) {
-        const c = line.split(',');
-        if (c.length < 4) continue;
-        const sys = Number(c[2]), dia = Number(c[3]);
-        if (!sys || !dia) continue;
-        data.push({id: Date.now() + n, ts: `${c[0]}T${(c[1]||'00:00').slice(0,5)}`, sys, dia, pulse: Number(c[4]) || null, note: c[6] || ''});
-        n++;
-      }
-      setData(curId, data); render();
-      alert(`成功导入 ${n} 条记录`);
-    } catch (err) { alert('导入失败：' + err); }
-    e.target.value = '';
-  };
-  rd.readAsText(file);
-};
+      localStorage.setItem('__bp_probe__', '1');
+      if (localStorage.getItem('__bp_probe__') !== '1') storageOK = false;
+      localStorage.removeItem('__bp_probe__');
+    } catch (e) { storageOK = false; }
+  })();
 
-document.getElementById('fTime').value = nowLocal();
-refreshPersonSel(); render();
+  var state = null;
+  var editingId = null;
+  var activePeriod = '';
+  var chartRange = 7;
+  var currentView = 'record';
+
+  function defaultState() {
+    var u = { id: uid(), name: '我', createdAt: Date.now() };
+    return { version: 2, users: [u], activeUserId: u.id, records: [] };
+  }
+
+  function normalize(st) {
+    if (!st || typeof st !== 'object') return null;
+    if (!Array.isArray(st.users) || !st.users.length || !Array.isArray(st.records)) return null;
+    st.users = st.users.filter(function (u) { return u && u.id; }).map(function (u) {
+      return { id: String(u.id), name: String(u.name || '成员'), createdAt: +u.createdAt || Date.now() };
+    });
+    if (!st.users.length) return null;
+    st.records = st.records.filter(function (r) {
+      return r && r.id && r.userId && isFinite(r.ts) && isFinite(r.sys) && isFinite(r.dia);
+    }).map(function (r) {
+      return {
+        id: String(r.id), userId: String(r.userId), ts: +r.ts, sys: +r.sys, dia: +r.dia,
+        pul: +r.pul || 0, period: r.period ? String(r.period) : '', note: r.note ? String(r.note) : ''
+      };
+    });
+    var ids = {};
+    st.users.forEach(function (u) { ids[u.id] = 1; });
+    st.records = st.records.filter(function (r) { return ids[r.userId]; });
+    if (!ids[st.activeUserId]) st.activeUserId = st.users[0].id;
+    st.version = 2;
+    return st;
+  }
+
+  // 兼容 v1：旧数据是 bp = [{date,sys,dia,pul}]
+  function migrateLegacy() {
+    var arr = null;
+    try { arr = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null'); } catch (e) { arr = null; }
+    if (!Array.isArray(arr) || !arr.length) return null;
+    var st = defaultState();
+    arr.forEach(function (x) {
+      if (!x) return;
+      var d = new Date(String(x.date || '') + 'T12:00:00');
+      var ts = isNaN(d.getTime()) ? Date.now() : d.getTime();
+      var sys = +x.sys, dia = +x.dia;
+      if (!isFinite(sys) || !isFinite(dia) || sys <= 0 || dia <= 0) return;
+      st.records.push({ id: uid(), userId: st.users[0].id, ts: ts, sys: sys, dia: dia, pul: +x.pul || 0, period: '', note: '' });
+    });
+    return st.records.length ? st : null;
+  }
+
+  function loadState() {
+    var raw = null;
+    try { raw = localStorage.getItem(LS_KEY); } catch (e) { raw = null; }
+    if (raw) {
+      var parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+      var st = normalize(parsed);
+      if (st) return st;
+    }
+    var legacy = migrateLegacy();
+    if (legacy) { saveState(legacy); return legacy; }
+    return defaultState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(state));
+    } catch (e) {
+      showBanner('写入本机存储失败（可能空间不足），本次修改可能未保存。');
+    }
+  }
+
+  function showBanner(msg) {
+    var b = byId('banner');
+    b.textContent = msg;
+    b.classList.remove('hidden');
+  }
+
+  /* ================= 提示 / 弹窗 ================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = byId('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+
+  var modalCb = { ok: null };
+  function openModal(cfg) {
+    byId('modalTitle').textContent = cfg.title || '';
+    byId('modalBody').innerHTML = cfg.html || '';
+    var ok = byId('modalOk'), cancel = byId('modalCancel');
+    ok.textContent = cfg.okText || '确定';
+    cancel.textContent = cfg.cancelText || '取消';
+    cancel.style.display = cfg.hideCancel ? 'none' : '';
+    modalCb.ok = cfg.onOk || null;
+    byId('modal').classList.remove('hidden');
+  }
+  function closeModal() {
+    byId('modal').classList.add('hidden');
+    modalCb.ok = null;
+  }
+  function showPrompt(title, initial, okText, cb) {
+    openModal({
+      title: title,
+      html: '<input id="promptInput" class="modal-input" type="text" maxlength="12" value="' + esc(initial || '') + '" placeholder="输入名称">',
+      okText: okText,
+      onOk: function () {
+        var v = byId('promptInput').value.trim();
+        if (!v) { showToast('请输入名称'); return false; }
+        cb(v);
+        return true;
+      }
+    });
+    setTimeout(function () {
+      var i = byId('promptInput');
+      if (i) { i.focus(); i.select(); }
+    }, 60);
+  }
+
+  /* ================= 业务数据 ================= */
+  function activeUser() {
+    for (var i = 0; i < state.users.length; i++) if (state.users[i].id === state.activeUserId) return state.users[i];
+    return state.users[0];
+  }
+  function userRecords() {
+    var uidA = activeUser().id;
+    return state.records.filter(function (r) { return r.userId === uidA; })
+      .sort(function (a, b) { return b.ts - a.ts; });
+  }
+  function classify(sys, dia) {
+    if (sys >= 180 || dia >= 110) return { label: '3级偏高', cls: 'lvl3' };
+    if (sys >= 160 || dia >= 100) return { label: '2级偏高', cls: 'lvl2' };
+    if (sys >= 140 || dia >= 90) return { label: '1级偏高', cls: 'lvl1' };
+    if (sys < 90 || dia < 60) return { label: '偏低', cls: 'low' };
+    if (sys >= 120 || dia >= 80) return { label: '正常高值', cls: 'warn' };
+    return { label: '正常', cls: 'ok' };
+  }
+
+  /* ================= 渲染：顶部成员 ================= */
+  function renderChips() {
+    var html = '';
+    each(state.users, function (u) {
+      html += '<button class="chip' + (u.id === state.activeUserId ? ' active' : '') + '" data-uid="' + u.id + '">' + esc(u.name) + '</button>';
+    });
+    byId('userChips').innerHTML = html;
+  }
+
+  /* ================= 渲染：概览 ================= */
+  function renderHero() {
+    var recs = userRecords();
+    var hero = recs[0];
+    var todayKey = fmtDate(Date.now());
+    var todayCnt = recs.filter(function (r) { return fmtDate(r.ts) === todayKey; }).length;
+    var tag = byId('heroTag');
+
+    if (!hero) {
+      byId('heroSys').textContent = '--';
+      byId('heroDia').textContent = '--';
+      tag.textContent = '无数据';
+      tag.className = 'tag none';
+      byId('heroSub').textContent = '还没有记录，填写下面表单添加第一条';
+    } else {
+      var c = classify(hero.sys, hero.dia);
+      byId('heroSys').textContent = hero.sys;
+      byId('heroDia').textContent = hero.dia;
+      tag.textContent = c.label;
+      tag.className = 'tag ' + c.cls;
+      var isToday = fmtDate(hero.ts) === todayKey;
+      var sub = (isToday ? '今天 ' : fmtDate(hero.ts) + ' ') + fmtTime(hero.ts);
+      if (hero.period) sub += ' · ' + hero.period;
+      if (isToday) sub += ' · 今日共 ' + todayCnt + ' 次';
+      byId('heroSub').textContent = sub;
+    }
+
+    byId('statToday').textContent = String(todayCnt);
+
+    var from = Date.now() - 7 * 86400000;
+    var week = recs.filter(function (r) { return r.ts >= from; });
+    byId('statAvg').textContent = week.length
+      ? Math.round(sum(week, 'sys') / week.length) + '/' + Math.round(sum(week, 'dia') / week.length)
+      : '--';
+    byId('statCount').textContent = String(recs.length);
+  }
+
+  /* ================= 渲染：记录列表 ================= */
+  function recordRow(r) {
+    var c = classify(r.sys, r.dia);
+    return '<div class="rec">'
+      + '<div class="rec-time"><b>' + fmtTime(r.ts) + '</b>' + (r.period ? '<span class="period">' + esc(r.period) + '</span>' : '') + '</div>'
+      + '<div class="rec-main">'
+      + '<div class="rec-val"><b>' + r.sys + '</b><i>/</i><b>' + r.dia + '</b><em>mmHg</em><span class="tag ' + c.cls + '">' + c.label + '</span></div>'
+      + (r.pul ? '<div class="rec-sub">心率 ' + r.pul + ' 次/分</div>' : '')
+      + (r.note ? '<div class="rec-sub">' + esc(r.note) + '</div>' : '')
+      + '</div>'
+      + '<div class="rec-act"><button data-act="edit" data-id="' + r.id + '">编辑</button><button data-act="del" data-id="' + r.id + '">删除</button></div>'
+      + '</div>';
+  }
+
+  function renderList() {
+    var recs = userRecords();
+    var box = byId('list');
+    byId('listCount').textContent = recs.length ? recs.length + ' 条' : '';
+    if (!recs.length) {
+      box.innerHTML = '<div class="empty">还没有记录<span>填写高压和低压后点“保存记录”</span></div>';
+      return;
+    }
+    var groups = [], map = {};
+    each(recs, function (r) {
+      var k = fmtDate(r.ts);
+      if (!map[k]) { map[k] = { key: k, ts: r.ts, items: [] }; groups.push(map[k]); }
+      map[k].items.push(r);
+    });
+    var todayKey = fmtDate(Date.now());
+    var yestKey = fmtDate(Date.now() - 86400000);
+    var html = '';
+    each(groups, function (g) {
+      var label = g.key === todayKey ? '今天' : (g.key === yestKey ? '昨天' : g.key.slice(5));
+      html += '<div class="day"><div class="day-hd"><b>' + label + '</b><span>周' + weekName(g.ts) + ' · ' + g.items.length + ' 次</span></div>';
+      each(g.items, function (r) { html += recordRow(r); });
+      html += '</div>';
+    });
+    box.innerHTML = html;
+  }
+
+  /* ================= 渲染：趋势 ================= */
+  function rangeRecords() {
+    var recs = userRecords();
+    if (chartRange === 0) return recs;
+    var from = Date.now() - chartRange * 86400000;
+    return recs.filter(function (r) { return r.ts >= from; });
+  }
+
+  function buildSeries(listAsc) {
+    if (chartRange === 7) {
+      return listAsc.map(function (r) { return { t: r.ts, sys: r.sys, dia: r.dia }; });
+    }
+    var map = {}, arr = [];
+    each(listAsc, function (r) {
+      var k = fmtDate(r.ts);
+      if (!map[k]) { map[k] = { k: k, ss: 0, dd: 0, n: 0 }; arr.push(map[k]); }
+      map[k].ss += r.sys; map[k].dd += r.dia; map[k].n++;
+    });
+    return arr.map(function (g) {
+      return {
+        t: new Date(g.k + 'T12:00:00').getTime(),
+        sys: Math.round(g.ss / g.n),
+        dia: Math.round(g.dd / g.n)
+      };
+    });
+  }
+
+  function renderTrend() {
+    each(document.querySelectorAll('#rangeRow .chip'), function (b) {
+      b.classList.toggle('active', +b.getAttribute('data-range') === chartRange);
+    });
+    var list = rangeRecords();
+    var box = byId('trendStats');
+    if (!list.length) {
+      box.innerHTML = '<div class="gs" style="grid-column:1/-1"><span>该时间范围内</span><b>暂无记录</b></div>';
+    } else {
+      var n = list.length;
+      box.innerHTML =
+        '<div class="gs"><span>平均</span><b>' + Math.round(sum(list, 'sys') / n) + '/' + Math.round(sum(list, 'dia') / n) + '</b></div>' +
+        '<div class="gs"><span>记录次数</span><b>' + n + ' 次</b></div>' +
+        '<div class="gs"><span>最高</span><b>' + Math.max.apply(null, list.map(function (r) { return r.sys; })) + '/' + Math.max.apply(null, list.map(function (r) { return r.dia; })) + '</b></div>' +
+        '<div class="gs"><span>最低</span><b>' + Math.min.apply(null, list.map(function (r) { return r.sys; })) + '/' + Math.min.apply(null, list.map(function (r) { return r.dia; })) + '</b></div>';
+    }
+    byId('trendRangeText').textContent = chartRange === 0 ? '全部记录' : '近 ' + chartRange + ' 天';
+    if (currentView === 'trend') requestAnimationFrame(drawChart);
+  }
+
+  function cssVar(name, fallback) {
+    var v = getComputedStyle(document.documentElement).getPropertyValue(name);
+    v = (v || '').trim();
+    return v || fallback;
+  }
+
+  function drawChart() {
+    var cv = byId('chart');
+    var box = cv.parentNode;
+    var W = Math.max(240, box.clientWidth || 300);
+    var H = 232;
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    var cMuted = cssVar('--muted', '#7b8494');
+    var cGrid = cssVar('--line', '#e8ebf1');
+    var cCard = cssVar('--card', '#ffffff');
+    var cSys = cssVar('--chart-sys', '#e5484d');
+    var cDia = cssVar('--chart-dia', '#3b82f6');
+
+    var listAsc = rangeRecords().slice().sort(function (a, b) { return a.ts - b.ts; });
+    var pts = listAsc.length ? buildSeries(listAsc) : [];
+
+    var L = 34, R = 10, T = 14, B = 24;
+    var pw = W - L - R, ph = H - T - B;
+
+    if (!pts.length) {
+      ctx.fillStyle = cMuted;
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('这段时间还没有记录', W / 2, H / 2);
+      return;
+    }
+
+    var vals = [90, 140];
+    each(pts, function (p) { vals.push(p.sys, p.dia); });
+    var lo = Math.floor((Math.min.apply(null, vals) - 10) / 20) * 20;
+    var hi = Math.ceil((Math.max.apply(null, vals) + 10) / 20) * 20;
+    if (hi - lo < 60) hi = lo + 60;
+    var span = hi - lo;
+    var step = span <= 120 ? 20 : (span <= 240 ? 40 : 50);
+
+    var t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    function X(t) { return t1 === t0 ? L + pw / 2 : L + (t - t0) / (t1 - t0) * pw; }
+    function Y(v) { return T + ph * (hi - v) / span; }
+
+    // 网格与 Y 轴刻度
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 1;
+    for (var v = lo; v <= hi + 0.01; v += step) {
+      var gy = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = cGrid;
+      ctx.beginPath();
+      ctx.moveTo(L, gy);
+      ctx.lineTo(L + pw, gy);
+      ctx.stroke();
+      ctx.fillStyle = cMuted;
+      ctx.fillText(String(v), L - 6, gy);
+    }
+
+    // 140 / 90 参考线
+    function refLine(val, color) {
+      if (val < lo || val > hi) return;
+      var y = Math.round(Y(val)) + 0.5;
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(L, y);
+      ctx.lineTo(L + pw, y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    refLine(140, cSys);
+    refLine(90, cDia);
+
+    // 曲线
+    function series(key, color, fillTop) {
+      var i, p;
+      if (fillTop) {
+        ctx.beginPath();
+        ctx.moveTo(X(pts[0].t), T + ph);
+        for (i = 0; i < pts.length; i++) { p = pts[i]; ctx.lineTo(X(p.t), Y(p[key])); }
+        ctx.lineTo(X(pts[pts.length - 1].t), T + ph);
+        ctx.closePath();
+        var grad = ctx.createLinearGradient(0, T, 0, T + ph);
+        grad.addColorStop(0, fillTop);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      for (i = 0; i < pts.length; i++) {
+        p = pts[i];
+        if (i === 0) ctx.moveTo(X(p.t), Y(p[key])); else ctx.lineTo(X(p.t), Y(p[key]));
+      }
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+
+    series('sys', cSys, 'rgba(229,72,77,.16)');
+    series('dia', cDia, null);
+
+    // 数据点
+    if (pts.length <= 45) {
+      each(pts, function (p) {
+        [['sys', cSys], ['dia', cDia]].forEach(function (pair) {
+          ctx.beginPath();
+          ctx.arc(X(p.t), Y(p[pair[0]]), 2.4, 0, Math.PI * 2);
+          ctx.fillStyle = cCard;
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = pair[1];
+          ctx.stroke();
+        });
+      });
+    }
+
+    // 最近一个点加重
+    var last = pts[pts.length - 1];
+    [['sys', cSys], ['dia', cDia]].forEach(function (pair) {
+      ctx.beginPath();
+      ctx.arc(X(last.t), Y(last[pair[0]]), 4, 0, Math.PI * 2);
+      ctx.fillStyle = pair[1];
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = cCard;
+      ctx.stroke();
+    });
+
+    // X 轴日期：按时间等分取 4 个位置，再吸附到最近的数据点，避免标签重叠
+    var showTime = (t1 - t0) < 26 * 3600000;
+    ctx.font = '10px sans-serif';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = cMuted;
+    var usedLabels = {};
+    var lastX = -999;
+    each([0, 0.34, 0.67, 1], function (f) {
+      var targetT = t0 + (t1 - t0) * f;
+      var bi = 0, best = Infinity;
+      for (var i = 0; i < pts.length; i++) {
+        var diff = Math.abs(pts[i].t - targetT);
+        if (diff < best) { best = diff; bi = i; }
+      }
+      var t = pts[bi].t;
+      var x = X(t);
+      if (x - lastX < 56) return;
+      var lb = showTime ? fmtTime(t) : fmtDate(t).slice(5);
+      if (usedLabels[lb]) return;
+      usedLabels[lb] = 1;
+      lastX = x;
+      ctx.textAlign = x < L + 14 ? 'left' : (x > L + pw - 14 ? 'right' : 'center');
+      ctx.fillText(lb, x, H - 7);
+    });
+  }
+
+  /* ================= 渲染：成员管理 ================= */
+  function renderUsers() {
+    var counts = {};
+    each(state.records, function (r) { counts[r.userId] = (counts[r.userId] || 0) + 1; });
+    var html = '';
+    each(state.users, function (u) {
+      var active = u.id === state.activeUserId;
+      html += '<div class="urow">'
+        + '<div class="uinfo"><b>' + esc(u.name) + '</b>'
+        + (active ? ' <span class="tag ok">当前</span>' : '')
+        + '<div class="rec-sub">' + (counts[u.id] || 0) + ' 条记录</div></div>'
+        + '<div class="uact">'
+        + (active ? '' : '<button data-uact="switch" data-uid="' + u.id + '">切换</button>')
+        + '<button data-uact="rename" data-uid="' + u.id + '">改名</button>'
+        + '<button data-uact="remove" data-uid="' + u.id + '">删除</button>'
+        + '</div></div>';
+    });
+    byId('userList').innerHTML = html;
+  }
+
+  /* ================= 渲染总入口 ================= */
+  function renderAll() {
+    renderChips();
+    renderHero();
+    renderList();
+    renderUsers();
+    renderTrend();
+  }
+
+  /* ================= 表单 ================= */
+  function markPeriodUI() {
+    each(document.querySelectorAll('#periodRow .pchip'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-period') === activePeriod);
+    });
+  }
+
+  function buildPeriodRow() {
+    var html = '';
+    each(PERIODS, function (p) {
+      html += '<button class="pchip" data-period="' + p + '">' + p + '</button>';
+    });
+    byId('periodRow').innerHTML = html;
+    markPeriodUI();
+  }
+
+  function resetForm() {
+    editingId = null;
+    activePeriod = '';
+    byId('fSys').value = '';
+    byId('fDia').value = '';
+    byId('fPul').value = '';
+    byId('fNote').value = '';
+    byId('fDate').value = fmtDate(Date.now());
+    byId('fTime').value = fmtTime(Date.now());
+    byId('btnSave').textContent = '保存记录';
+    byId('formTitle').textContent = '添加记录';
+    byId('btnCancel').classList.add('hidden');
+    markPeriodUI();
+  }
+
+  function onSave() {
+    var dateStr = byId('fDate').value;
+    var timeStr = byId('fTime').value;
+    var sys = parseInt(byId('fSys').value, 10);
+    var dia = parseInt(byId('fDia').value, 10);
+    var pulRaw = byId('fPul').value.trim();
+    var pul = pulRaw === '' ? 0 : parseInt(pulRaw, 10);
+    var note = byId('fNote').value.trim();
+
+    if (!dateStr) dateStr = fmtDate(Date.now());
+    if (!timeStr) timeStr = fmtTime(Date.now());
+
+    if (!isFinite(sys) || !isFinite(dia)) { showToast('请填写高压和低压'); return; }
+    if (sys < 60 || sys > 260) { showToast('高压应在 60–260 之间'); return; }
+    if (dia < 30 || dia > 200) { showToast('低压应在 30–200 之间'); return; }
+    if (dia >= sys) { showToast('低压应小于高压'); return; }
+    if (pulRaw !== '' && (!isFinite(pul) || pul < 30 || pul > 220)) { showToast('心率应在 30–220 之间'); return; }
+
+    var ts = new Date(dateStr + 'T' + (timeStr.length === 5 ? timeStr : '00:00')).getTime();
+    if (!isFinite(ts)) { showToast('日期或时间无效'); return; }
+    if (ts > Date.now() + 5 * 60000) { showToast('不能记录未来的时间'); return; }
+
+    if (editingId) {
+      var target = null;
+      each(state.records, function (r) { if (r.id === editingId) target = r; });
+      if (target) {
+        target.ts = ts; target.sys = sys; target.dia = dia;
+        target.pul = pul; target.period = activePeriod; target.note = note;
+      }
+    } else {
+      state.records.push({
+        id: uid(), userId: state.activeUserId, ts: ts, sys: sys, dia: dia,
+        pul: pul, period: activePeriod, note: note
+      });
+    }
+
+    var wasEdit = !!editingId;
+    saveState();
+    resetForm();
+    renderAll();
+    showToast(wasEdit ? '已更新' : '已保存');
+    byId('main').scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function editRecord(id) {
+    var r = null;
+    each(state.records, function (x) { if (x.id === id) r = x; });
+    if (!r) return;
+    editingId = r.id;
+    byId('fDate').value = fmtDate(r.ts);
+    byId('fTime').value = fmtTime(r.ts);
+    byId('fSys').value = r.sys;
+    byId('fDia').value = r.dia;
+    byId('fPul').value = r.pul ? r.pul : '';
+    byId('fNote').value = r.note || '';
+    activePeriod = r.period || '';
+    markPeriodUI();
+    byId('btnSave').textContent = '更新记录';
+    byId('formTitle').textContent = '编辑记录';
+    byId('btnCancel').classList.remove('hidden');
+    switchView('record');
+    byId('main').scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function delRecord(id) {
+    openModal({
+      title: '删除这条记录？',
+      html: '<p class="hint" style="margin-top:0">删除后无法恢复。</p>',
+      okText: '删除',
+      onOk: function () {
+        state.records = state.records.filter(function (r) { return r.id !== id; });
+        if (editingId === id) resetForm();
+        saveState();
+        renderAll();
+        showToast('已删除');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 成员操作 ================= */
+  function switchUser(id) {
+    if (state.activeUserId === id) return;
+    state.activeUserId = id;
+    if (editingId) resetForm();
+    saveState();
+    renderAll();
+    byId('main').scrollTo({ top: 0 });
+  }
+
+  function addUser() {
+    showPrompt('添加成员', '', '添加', function (name) {
+      var u = { id: uid(), name: name, createdAt: Date.now() };
+      state.users.push(u);
+      state.activeUserId = u.id;
+      if (editingId) resetForm();
+      saveState();
+      renderAll();
+      showToast('已添加成员：' + name);
+    });
+  }
+
+  function renameUser(id) {
+    var u = null;
+    each(state.users, function (x) { if (x.id === id) u = x; });
+    if (!u) return;
+    showPrompt('修改名称', u.name, '保存', function (name) {
+      u.name = name;
+      saveState();
+      renderAll();
+      showToast('已修改');
+    });
+  }
+
+  function removeUser(id) {
+    if (state.users.length <= 1) { showToast('至少保留一位成员'); return; }
+    var u = null;
+    each(state.users, function (x) { if (x.id === id) u = x; });
+    if (!u) return;
+    openModal({
+      title: '删除成员「' + u.name + '」？',
+      html: '<p class="hint" style="margin-top:0">该成员的全部记录也会一起删除，无法恢复。</p>',
+      okText: '删除',
+      onOk: function () {
+        state.records = state.records.filter(function (r) { return r.userId !== id; });
+        state.users = state.users.filter(function (x) { return x.id !== id; });
+        if (state.activeUserId === id) state.activeUserId = state.users[0].id;
+        saveState();
+        renderAll();
+        showToast('已删除');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 导入 / 导出 ================= */
+  function exportBackup() {
+    var json = JSON.stringify(state, null, 2);
+    if (window.AndroidBP && window.AndroidBP.saveBackup) {
+      try {
+        var name = 'bp-backup-' + fmtDate(Date.now()) + '-' + fmtTime(Date.now()).replace(':', '') + '.json';
+        var path = window.AndroidBP.saveBackup(name, json);
+        if (path) { showToast('已导出：' + path); return; }
+      } catch (e) { /* 忽略，走下面的兜底方式 */ }
+    }
+    openModal({
+      title: '导出备份',
+      html: '<p class="hint" style="margin-top:0">复制下面全部内容，保存到笔记或文件里。</p>'
+        + '<textarea class="modal-textarea" readonly>' + esc(json) + '</textarea>',
+      okText: '好了',
+      hideCancel: true
+    });
+  }
+
+  function mergeState(data) {
+    var st = normalize(JSON.parse(JSON.stringify(data)));
+    if (!st) return false;
+    var userMap = {};
+    each(state.users, function (u) { userMap[u.id] = u; });
+    each(st.users, function (u) {
+      if (userMap[u.id]) { userMap[u.id].name = u.name; }
+      else { state.users.push(u); userMap[u.id] = u; }
+    });
+    var recMap = {};
+    each(state.records, function (r) { recMap[r.id] = r; });
+    each(st.records, function (r) {
+      if (recMap[r.id]) { recMap[r.id] = r; } else { state.records.push(r); recMap[r.id] = r; }
+    });
+    // 覆盖写回原有位置（保持 id 唯一）
+    state.records = state.records.filter(function (r, i, arr) {
+      return arr.indexOf(r) === i;
+    }).map(function (r) { return recMap[r.id] || r; });
+    saveState();
+    return true;
+  }
+
+  function importBackup() {
+    openModal({
+      title: '导入备份',
+      html: '<p class="hint" style="margin-top:0">粘贴之前导出的 JSON 内容。导入会与现有数据合并，不会删除已有记录。</p>'
+        + '<textarea class="modal-textarea" id="importText" placeholder="在此粘贴 JSON"></textarea>',
+      okText: '导入',
+      onOk: function () {
+        var t = byId('importText').value.trim();
+        if (!t) { showToast('请先粘贴备份内容'); return false; }
+        var data = null;
+        try { data = JSON.parse(t); } catch (e) { data = null; }
+        if (!data || !Array.isArray(data.records) || !Array.isArray(data.users)) {
+          showToast('内容不是有效的备份文件');
+          return false;
+        }
+        if (!mergeState(data)) { showToast('备份内容格式有误'); return false; }
+        renderAll();
+        showToast('导入完成，共 ' + state.records.length + ' 条记录');
+        return true;
+      }
+    });
+  }
+
+  function clearCurrentUser() {
+    var u = activeUser();
+    openModal({
+      title: '清空「' + u.name + '」的记录？',
+      html: '<p class="hint" style="margin-top:0">该成员的全部记录将被删除，无法恢复。</p>',
+      okText: '清空',
+      onOk: function () {
+        state.records = state.records.filter(function (r) { return r.userId !== u.id; });
+        if (editingId) resetForm();
+        saveState();
+        renderAll();
+        showToast('已清空');
+        return true;
+      }
+    });
+  }
+
+  /* ================= 视图切换 ================= */
+  function switchView(v) {
+    currentView = v;
+    each(document.querySelectorAll('.view'), function (s) {
+      s.classList.toggle('hidden', s.id !== 'view-' + v);
+    });
+    each(document.querySelectorAll('.tab'), function (t) {
+      t.classList.toggle('active', t.getAttribute('data-view') === v);
+    });
+    byId('main').scrollTop = 0;
+    if (v === 'trend') requestAnimationFrame(drawChart);
+  }
+
+  /* ================= 事件绑定 ================= */
+  function bindEvents() {
+    byId('btnSave').addEventListener('click', onSave);
+    byId('btnCancel').addEventListener('click', function () { resetForm(); showToast('已取消编辑'); });
+    byId('btnAddUser').addEventListener('click', addUser);
+    byId('btnAddUser2').addEventListener('click', addUser);
+    byId('btnExport').addEventListener('click', exportBackup);
+    byId('btnImport').addEventListener('click', importBackup);
+    byId('btnClear').addEventListener('click', clearCurrentUser);
+
+    byId('userChips').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.chip') : null;
+      if (!b) return;
+      switchUser(b.getAttribute('data-uid'));
+    });
+
+    byId('periodRow').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.pchip') : null;
+      if (!b) return;
+      var p = b.getAttribute('data-period');
+      activePeriod = (activePeriod === p) ? '' : p;
+      markPeriodUI();
+    });
+
+    byId('list').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-id');
+      if (b.getAttribute('data-act') === 'del') delRecord(id);
+      else editRecord(id);
+    });
+
+    byId('userList').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-uact]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-uid');
+      var act = b.getAttribute('data-uact');
+      if (act === 'switch') switchUser(id);
+      else if (act === 'rename') renameUser(id);
+      else if (act === 'remove') removeUser(id);
+    });
+
+    byId('rangeRow').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.chip') : null;
+      if (!b) return;
+      chartRange = parseInt(b.getAttribute('data-range'), 10) || 0;
+      renderTrend();
+    });
+
+    each(document.querySelectorAll('.tab'), function (t) {
+      t.addEventListener('click', function () { switchView(t.getAttribute('data-view')); });
+    });
+
+    byId('modalOk').addEventListener('click', function () {
+      var cb = modalCb.ok;
+      if (cb) {
+        var res = cb();
+        if (res === false) return;
+      }
+      closeModal();
+    });
+    byId('modalCancel').addEventListener('click', closeModal);
+    byId('modal').addEventListener('click', function (e) {
+      if (e.target === byId('modal')) closeModal();
+    });
+
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { if (currentView === 'trend') drawChart(); }, 120);
+    });
+  }
+
+  /* ================= 启动 ================= */
+  function init() {
+    state = loadState();
+    buildPeriodRow();
+    resetForm();
+    bindEvents();
+    renderAll();
+    if (!storageOK) {
+      showBanner('当前环境无法写入本机存储，记录只在本次打开期间保留。请安装正式版 APK 后再使用。');
+    }
+  }
+
+  init();
+})();
 </script>
 </body>
 </html>
