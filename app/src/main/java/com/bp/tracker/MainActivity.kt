@@ -177,6 +177,32 @@ class MainActivity : AppCompatActivity() {
             return "1," + (if (canExact) "exact" else "inexact") + "," + (if (notifOk) "notif" else "nonotif")
         }
 
+        /** 引导用户关闭电池优化：很多手机在 App 退到后台/被划掉后会冻结它，导致闹钟不触发 */
+        @JavascriptInterface
+        fun requestIgnoreBatteryOptimization() {
+            runOnUiThread {
+                try {
+                    val i = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                        .setData(android.net.Uri.parse("package:$packageName"))
+                    startActivity(i)
+                } catch (e: Exception) {
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    } catch (e2: Exception) {
+                        Toast.makeText(this@MainActivity, "请在系统设置 → 电池 中允许本应用后台运行", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+
+        /** 是否已被电池优化豁免 */
+        @JavascriptInterface
+        fun isIgnoringBatteryOptimizations(): Boolean =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                (getSystemService(POWER_SERVICE) as android.os.PowerManager)
+                    .isIgnoringBatteryOptimizations(packageName)
+            } else true
+
         /** 把 JSON 备份写到「下载/BpTracker/」，返回给用户看的位置说明，失败返回空串 */
         @JavascriptInterface
         fun saveBackup(name: String, content: String): String {

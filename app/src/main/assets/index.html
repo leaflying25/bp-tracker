@@ -291,6 +291,10 @@ input::placeholder{color:var(--muted);opacity:.75}
       <div class="permission-tip hidden" id="notifTip" style="margin-top:10px">
         提醒可能不生效：App 的<b>通知权限</b>未开启。请在系统设置 → 应用 → 血压记录 → 通知 里允许通知，否则提醒不会弹出。
       </div>
+      <div class="permission-tip hidden" id="battTip" style="margin-top:10px">
+        退出应用后提醒可能失效：部分手机会冻结后台应用。建议允许<b>忽略电池优化</b>，让提醒在后台也能正常弹出。
+        <br><button class="btn-ghost" id="btnAskBatt" style="margin-top:6px">允许后台运行</button>
+      </div>
       <button class="btn-ghost hidden" id="btnAskPerm" style="margin-top:10px">去开启"闹钟和提醒"权限</button>
       <p class="hint" id="remindHint">提醒用系统通知弹出，声音和震动跟随你手机的通知设置；在系统设置 → 应用 → 血压记录 → 通知 里可调整。手机重启后会自动恢复提醒。</p>
     </div>
@@ -1004,6 +1008,15 @@ input::placeholder{color:var(--muted);opacity:.75}
     byId('permTip').classList.toggle('hidden', !needPerm);
     byId('btnAskPerm').classList.toggle('hidden', !needPerm);
     byId('notifTip').classList.toggle('hidden', !hasNative || notifOk);
+    // 电池优化提示：仅在已有提醒且系统显示未豁免时出现
+    var battOk = true;
+    try {
+      if (window.AndroidBP && window.AndroidBP.isIgnoringBatteryOptimizations) {
+        battOk = window.AndroidBP.isIgnoringBatteryOptimizations() === true;
+      }
+    } catch (e) {}
+    var hasRemind = reminders.some(function (r) { return r.enabled; });
+    byId('battTip').classList.toggle('hidden', !hasNative || battOk || !hasRemind);
   }
 
   function updateRemindDot() {
@@ -1478,6 +1491,14 @@ input::placeholder{color:var(--muted);opacity:.75}
       try {
         if (window.AndroidBP && window.AndroidBP.requestExactAlarmPermission) {
           window.AndroidBP.requestExactAlarmPermission();
+        }
+      } catch (e) {}
+    });
+
+    byId('btnAskBatt').addEventListener('click', function () {
+      try {
+        if (window.AndroidBP && window.AndroidBP.requestIgnoreBatteryOptimization) {
+          window.AndroidBP.requestIgnoreBatteryOptimization();
         }
       } catch (e) {}
     });
